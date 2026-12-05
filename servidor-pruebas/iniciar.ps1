@@ -134,6 +134,16 @@ function EscribirEnlaces($url) {
 
 # ---------------------------------------------------------------- Arranque
 Escribir '=== Arrancando el servidor de pruebas ==='
+
+# Si Windows inicio sesion solo (inicio automatico) y el equipo acaba de
+# prender, se bloquea la pantalla: la sesion sigue abierta (Docker y la app
+# funcionan) pero nadie puede usar el equipo sin la contrasena.
+$autoLogon = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction SilentlyContinue).AutoAdminLogon -eq '1'
+$minutosPrendido = ((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalMinutes
+if ($autoLogon -and $minutosPrendido -lt 10) {
+  Escribir 'Inicio de sesion automatico: se bloquea la pantalla.'
+  & rundll32.exe user32.dll,LockWorkStation
+}
 while (-not (ArrancarDocker)) { Start-Sleep -Seconds 30 }
 
 # Apaga lo que haya quedado de una corrida anterior (o un "next dev" abierto a mano).
