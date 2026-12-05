@@ -170,6 +170,15 @@ while ($true) {
     Escribir 'El servicio de Tailscale estaba detenido; se inicia.'
     Start-Service Tailscale -ErrorAction SilentlyContinue
   }
+  # Tras suspender el equipo, Tailscale puede quedar "iniciando" esperando su
+  # programa de la bandeja: se abre (y se deja en modo desatendido).
+  $estado = try { (& $tailscale status --json 2>$null | ConvertFrom-Json).BackendState } catch { $null }
+  if ($estado -ne 'Running') {
+    Escribir "Tailscale no esta conectado ($estado); se abre su programa."
+    if (-not (Get-Process tailscale-ipn -ErrorAction SilentlyContinue)) { Start-Process (Join-Path (Split-Path $tailscale) 'tailscale-ipn.exe') }
+    Start-Sleep -Seconds 15
+    & $tailscale set --unattended=true *> $null
+  }
   if (-not (FunnelActivo)) { ActivarFunnel }
   if (-not $url) { $url = UrlFija; if ($url) { EscribirEnlaces $url } }
   if (EnlaceResponde $url) {
