@@ -102,7 +102,8 @@ export function proxy(req: NextRequest) {
   }
 
   // ---- Modo dominio único (túnel) ----
-  const pedido = req.nextUrl.searchParams.get('taller')?.toLowerCase().trim();
+  // Se toleran mayúsculas, espacios y una barra al final ("E TECH", "etech/").
+  const pedido = req.nextUrl.searchParams.get('taller')?.toLowerCase().replace(/[\s/]+/g, '');
   const panel = externo ? null : req.nextUrl.searchParams.get('panel');
   if ((pedido && /^[a-z0-9-]{1,63}$/.test(pedido)) || panel === 'admin') {
     const limpia = req.nextUrl.clone();
@@ -113,7 +114,8 @@ export function proxy(req: NextRequest) {
     res.cookies.set(COOKIE_TALLER, panel === 'admin' ? PANEL_ADMIN : pedido!, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: req.nextUrl.protocol === 'https:',
+      // Detrás del túnel la app ve http://localhost, pero el visitante usa https.
+      secure: externo || req.nextUrl.protocol === 'https:',
       path: '/',
       maxAge: 60 * 60 * 24 * 365,
     });
@@ -123,6 +125,17 @@ export function proxy(req: NextRequest) {
   const elegido = req.cookies.get(COOKIE_TALLER)?.value;
   if (elegido === PANEL_ADMIN) return externo ? noEncontrado() : reescribir(req, 'admin');
   if (elegido && /^[a-z0-9-]{1,63}$/.test(elegido)) return reescribir(req, 'tenant', elegido);
+
+  // Sin taller elegido (por ejemplo, un celular que abrió /login o /dashboard
+  // sin el "?taller=" o que borró la cookie): en vez de un 404, a la portada,
+  // donde se escribe el nombre del taller.
+  const publica = ruta === '/' || ruta === '/legal' || ruta.startsWith('/legal/');
+  if (!publica) {
+    const portada = req.nextUrl.clone();
+    portada.pathname = '/';
+    portada.search = '';
+    return NextResponse.redirect(portada);
+  }
 
   return seguir(req);
 }
