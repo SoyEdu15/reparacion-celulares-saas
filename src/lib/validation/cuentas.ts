@@ -1,12 +1,22 @@
 import { z } from 'zod';
+import './zod-es';
+import { esDiaValido, hoyBogota } from '@/lib/fechas-bogota';
 
-/** Montos en COP: acepta "35.000", "35000" o "$35.000" del formulario. */
+/**
+ * Montos en COP: acepta "35.000", "35000" o "$35.000" del formulario.
+ * Un signo menos se rechaza (antes se borraba y el monto quedaba positivo) y
+ * los centavos también ("12.500,50" se volvía 1.250.050).
+ */
 const pesos = z.preprocess((v) => {
   if (typeof v === 'number') return v;
   if (typeof v !== 'string') return v;
-  const limpio = v.replace(/[^\d]/g, '');
-  return limpio === '' ? undefined : Number(limpio);
-}, z.number({ message: 'Monto inválido' }).int().min(0, 'El monto no puede ser negativo').max(1_000_000_000));
+  const t = v.trim();
+  if (t === '') return undefined;
+  if (t.includes('-')) return -1;
+  if (/,\d*$/.test(t) || /\.\d{1,2}$/.test(t)) return Number.NaN;
+  const limpio = t.replace(/[^\d]/g, '');
+  return limpio === '' ? Number.NaN : Number(limpio);
+}, z.number({ message: 'Monto inválido: escríbelo en pesos, sin centavos' }).int('Monto inválido: escríbelo en pesos, sin centavos').min(0, 'El monto no puede ser negativo').max(1_000_000_000, 'Monto demasiado alto'));
 
 const entero = (min: number, mensaje: string) =>
   z.preprocess(
@@ -17,9 +27,16 @@ const entero = (min: number, mensaje: string) =>
 const textoOpcional = (max: number) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().max(max).optional());
 
+// Fecha de un movimiento: un día real y que no sea futuro (el `max` del
+// formulario se salta fácil; antes 2099 se guardaba y 2026-02-31 se volvía hoy).
 const dia = z.preprocess(
   (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida')
+    .refine((d) => esDiaValido(d), 'Fecha inválida')
+    .refine((d) => d <= hoyBogota(), 'La fecha no puede ser futura')
+    .optional(),
 );
 
 export const productoSchema = z.object({

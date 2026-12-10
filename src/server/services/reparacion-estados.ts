@@ -131,6 +131,16 @@ export async function completarDiagnostico(
       actual.presupuestoEstimadoAceptado &&
       (data.presupuestoFinal == null || data.presupuestoFinal === actual.presupuestoEstimado);
 
+    if (data.diagnosticoTexto.length > 2000) {
+      throw new Error('El diagnóstico es muy largo (máximo 2000 caracteres)');
+    }
+    if (
+      data.presupuestoFinal != null &&
+      (!Number.isInteger(data.presupuestoFinal) || data.presupuestoFinal <= 0 || data.presupuestoFinal > 1_000_000_000)
+    ) {
+      throw new Error('El presupuesto debe ser un monto mayor a cero');
+    }
+
     const nuevoEstado: EstadoReparacion = confirmaPresupuestoPrevio ? 'REPARANDO' : 'ESPERANDO_APROBACION_CLIENTE';
     const presupuestoFinal = confirmaPresupuestoPrevio ? actual.presupuestoEstimado : data.presupuestoFinal;
 

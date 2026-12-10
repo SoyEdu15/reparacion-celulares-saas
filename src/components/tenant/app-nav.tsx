@@ -34,7 +34,7 @@ export async function AppNav() {
     <AppNavMenu enlaces={enlaces}>
       <div className="app-nav-cuenta">
         <Link href="/perfil" className="app-nav-user">
-          {session?.user.name} <span className="app-nav-rol">({session?.user.rol})</span>
+          {session?.user.name} <span className="app-nav-rol">({session?.user.rol === 'DUENO' ? 'Dueño' : 'Técnico'})</span>
         </Link>
         <form action={logout}>
           <button type="submit" className="btn btn-secondary">

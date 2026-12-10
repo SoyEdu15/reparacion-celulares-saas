@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 import { telefonoOpcionalSchema } from './telefono';
 
 export const configuracionTenantSchema = z.object({

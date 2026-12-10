@@ -180,6 +180,9 @@ export async function marcarFueraDeFlujoAction(formData: FormData) {
   if (estado !== 'NO_REPARABLE' && estado !== 'CANCELADO') {
     volver(id, 'Estado inválido');
   }
+  if (!str(formData, 'notaCorta')) {
+    volver(id, 'Escribe el motivo antes de cerrar la orden');
+  }
   const archivos = fotos(formData);
   try {
     await marcarFueraDeFlujo(session.user.tenantId, id, session.user.id, estado, {

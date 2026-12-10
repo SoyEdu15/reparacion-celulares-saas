@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 
 export const equipoSchema = z.object({
   clienteId: z.string().uuid(),

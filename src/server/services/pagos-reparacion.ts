@@ -127,6 +127,18 @@ export async function registrarAbono(
     const rep = await bloquearReparacion(tx, data.reparacionId);
     if (!rep) throw new ErrorPago('La orden no existe');
     if (ESTADOS_CERRADOS.has(rep.estado)) throw new ErrorPago('La orden ya está cerrada: no se le pueden agregar abonos');
+    const presupuesto = rep.presupuestoFinal ?? rep.presupuestoEstimado;
+    if (presupuesto != null) {
+      const pagos = await tx.pagoReparacion.findMany({ where: { reparacionId: rep.id }, select: { tipo: true, monto: true } });
+      const falta = presupuesto - netoPagado(pagos);
+      if (data.monto > falta) {
+        throw new ErrorPago(
+          falta > 0
+            ? `El abono no puede pasar de lo que falta por pagar (${cop(falta)})`
+            : 'Esta orden ya está pagada completa según el presupuesto',
+        );
+      }
+    }
 
     await tx.pagoReparacion.create({
       data: {

@@ -146,7 +146,7 @@ export default async function GastosPage({
                     <td className="num">{formatoCOP(g.monto)}</td>
                     <td>
                       {g.clase === 'gasto' ? (
-                        <form action={eliminarGastoAction}>
+                        <form action={eliminarGastoAction} data-confirmar={`¿Eliminar el gasto “${g.descripcion}” de ${formatoCOP(g.monto)}?`}>
                           <input type="hidden" name="id" value={g.id} />
                           <input type="hidden" name="volver" value={volver} />
                           <button type="submit" className="btn btn-danger btn-sm">

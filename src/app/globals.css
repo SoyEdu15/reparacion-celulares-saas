@@ -1243,3 +1243,6 @@ table.data-table {
 }
 .listado-conteo { color: var(--text-muted); font-size: 0.8125rem; margin: 0 0 8px; }
 .paginacion { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+
+/* Botón mientras se envía el formulario (ver ProteccionFormularios) */
+button.enviando { opacity: 0.6; cursor: progress; }

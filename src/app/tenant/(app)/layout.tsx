@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/tenant-auth';
+import { Suspense } from 'react';
 import { AppNav } from '@/components/tenant/app-nav';
+import { ProteccionFormularios } from '@/components/comun/proteccion-formularios';
 import { getCurrentTenant } from '@/lib/tenant-context';
 import { terminosAlDia } from '@/lib/legal';
 
@@ -25,6 +27,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (session.user.rol === 'DUENO' && tenant && !terminosAlDia(tenant)) redirect('/aceptar-terminos');
   return (
     <div className="app-shell">
+      <Suspense fallback={null}>
+        <ProteccionFormularios />
+      </Suspense>
       <AppNav />
       <main className="app-main">{children}</main>
       <footer className="app-footer">

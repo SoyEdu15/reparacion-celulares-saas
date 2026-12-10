@@ -114,7 +114,7 @@ export function PagosReparacion({
                     {esDueno ? (
                       <td>
                         {borrable ? (
-                          <form action={eliminarPagoAction}>
+                          <form action={eliminarPagoAction} data-confirmar={`¿Borrar este pago de ${formatoCOP(p.monto)}?`}>
                             <input type="hidden" name="pagoId" value={p.id} />
                             <input type="hidden" name="reparacionId" value={reparacionId} />
                             <button type="submit" className="btn btn-danger btn-sm">

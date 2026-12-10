@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 import { telefonoOpcionalSchema } from './telefono';
 
 const SUBDOMINIOS_RESERVADOS = new Set(['admin', 'www', 'api']);

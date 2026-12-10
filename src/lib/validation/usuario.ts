@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 
 export const crearTecnicoSchema = z.object({
   nombre: z.string().trim().min(2, 'Nombre muy corto').max(120),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 import { telefonoSchema } from './telefono';
 
 export const clienteSchema = z.object({

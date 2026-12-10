@@ -75,7 +75,7 @@ export async function CostosReparacion({
                   </td>
                   <td className="num">{formatoCOP(c.monto)}</td>
                   <td>
-                    <form action={eliminarCostoReparacionAction}>
+                    <form action={eliminarCostoReparacionAction} data-confirmar={`¿Quitar el costo “${c.descripcion}” de ${formatoCOP(c.monto)}?`}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="reparacionId" value={reparacionId} />
                       <button type="submit" className="btn btn-danger btn-sm" title={c.productoId ? 'El repuesto vuelve al inventario' : undefined}>

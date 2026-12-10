@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 import { telefonoNullableSchema } from './telefono';
 
 export const tipoPinValues = ['PIN', 'PATRON', 'CONTRASENA', 'OTRO'] as const;

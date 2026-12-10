@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import './zod-es';
 
 /**
  * Único mercado que soporta esta plataforma por ahora (COP, NIT, Ley

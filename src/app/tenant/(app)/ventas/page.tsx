@@ -134,7 +134,7 @@ export default async function VentasPage({
                     {esDueno ? <td className="num">{formatoCOP(v.total - v.costoTotal)}</td> : null}
                     <td>
                       {esDueno && !v.anulada ? (
-                        <form action={anularVentaAction}>
+                        <form action={anularVentaAction} data-confirmar={`¿Anular esta venta de ${formatoCOP(v.total)}? Los productos vuelven al inventario.`}>
                           <input type="hidden" name="id" value={v.id} />
                           <input type="hidden" name="volver" value={volver} />
                           <button type="submit" className="btn btn-danger btn-sm">
