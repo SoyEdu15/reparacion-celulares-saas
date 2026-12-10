@@ -1,9 +1,15 @@
+import type { NextRequest } from 'next/server';
 import { requireDueno } from '@/lib/auth/guards';
-import { csvFacturas } from '@/server/services/reportes';
-import { respuestaCsv } from '@/lib/reportes/csv';
+import { ENCABEZADOS_FACTURAS, lotesFacturas, rangoReporte } from '@/server/services/reportes';
+import { respuestaCsvPorLotes } from '@/lib/reportes/csv';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await requireDueno();
-  const csv = await csvFacturas(session.user.tenantId);
-  return respuestaCsv(csv, 'facturas.csv');
+  const sp = req.nextUrl.searchParams;
+  const rango = rangoReporte(sp.get('desde'), sp.get('hasta'));
+  return respuestaCsvPorLotes(
+    ENCABEZADOS_FACTURAS,
+    lotesFacturas(session.user.tenantId, rango),
+    `facturas_${rango.desdeDia}_a_${rango.hastaDia}.csv`,
+  );
 }
