@@ -1246,3 +1246,68 @@ table.data-table {
 
 /* Botón mientras se envía el formulario (ver ProteccionFormularios) */
 button.enviando { opacity: 0.6; cursor: progress; }
+
+/* ---- Filtros de listados y tablas en celular (Ventas, Gastos, Cuentas) ----
+   Selects dentro del buscador de listados (método de pago, categoría).
+   En pantallas angostas las tablas con .tabla-tarjetas dejan de ser tablas:
+   cada fila es una tarjeta y cada celda muestra su título (data-label), así
+   los montos nunca quedan fuera de la pantalla. Los montos (.num) van en una
+   línea "título ··· valor"; el resto, con el título arriba. */
+.buscador-listado select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  background: var(--card-bg);
+  color: var(--text);
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  table.data-table.tabla-tarjetas,
+  table.data-table.tabla-tarjetas tbody,
+  table.data-table.tabla-tarjetas tfoot,
+  table.data-table.tabla-tarjetas tr,
+  table.data-table.tabla-tarjetas td {
+    display: block;
+    width: 100%;
+  }
+  table.data-table.tabla-tarjetas thead { display: none; }
+  table.data-table.tabla-tarjetas tr {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+  table.data-table.tabla-tarjetas td {
+    padding: 4px 0;
+    border: none;
+    white-space: normal;
+    min-width: 0;
+    text-align: left;
+  }
+  table.data-table.tabla-tarjetas td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+  }
+  /* Montos: título a la izquierda, valor a la derecha, en una sola línea. */
+  table.data-table.tabla-tarjetas td.num {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+  /* Celdas vacías (columnas sin dato en esa fila) no ocupan espacio. */
+  table.data-table.tabla-tarjetas td:empty,
+  table.data-table.tabla-tarjetas td.celda-vacia { display: none; }
+  table.data-table.tabla-tarjetas td.celda-titulo { font-weight: 600; }
+  table.data-table.tabla-tarjetas td.celda-acciones { padding-top: 8px; }
+  table.data-table.tabla-tarjetas tfoot tr { border-width: 2px; }
+  table.data-table.tabla-tarjetas tfoot .fila-total td { border-top: none; }
+  .buscador-listado select { flex: 1 1 100%; }
+}
