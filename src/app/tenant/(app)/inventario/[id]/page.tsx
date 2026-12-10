@@ -6,6 +6,7 @@ import { obtenerProducto } from '@/server/services/inventario';
 import {
   ajustarStockAction,
   editarProductoAction,
+  eliminarEntradaAction,
   registrarEntradaAction,
   toggleActivoProductoAction,
 } from '../actions';
@@ -171,6 +172,7 @@ export default async function ProductoPage({
                   <th className="num">Costo c/u</th>
                   <th className="num">Total</th>
                   <th>Proveedor / nota</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -184,6 +186,18 @@ export default async function ProductoPage({
                       {[e.proveedor, e.nota].filter(Boolean).join(' · ') || '—'}
                       <br />
                       <small style={{ color: 'var(--text-muted)' }}>{e.registradoPor.nombre}</small>
+                    </td>
+                    <td>
+                      <form
+                        action={eliminarEntradaAction}
+                        data-confirmar={`¿Borrar la entrada de ${e.cantidad} unidad(es) a ${formatoCOP(e.costoUnitario)} del ${fecha(e.fecha)}? Se restan del stock y se recalcula el costo promedio.`}
+                      >
+                        <input type="hidden" name="productoId" value={producto.id} />
+                        <input type="hidden" name="entradaId" value={e.id} />
+                        <button type="submit" className="btn btn-danger btn-sm">
+                          Borrar
+                        </button>
+                      </form>
                     </td>
                   </tr>
                 ))}

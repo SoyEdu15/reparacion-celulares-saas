@@ -186,6 +186,44 @@ export async function registrarEntrada(
 }
 
 /**
+ * Deshace una entrada de mercancía (se registró por error: cantidad o costo
+ * equivocado, producto equivocado). Quita esas unidades del stock y saca su
+ * costo del promedio ponderado. Solo se puede si el stock actual todavía
+ * tiene esas unidades: si ya se vendieron o se usaron en reparaciones, borrar
+ * la entrada dejaría el inventario en negativo y las ventas sin costo de
+ * respaldo — en ese caso hay que corregir con un ajuste por conteo.
+ */
+export async function eliminarEntrada(tenantId: string, entradaId: string) {
+  return withTenant(tenantId, async (tx) => {
+    const entrada = await tx.entradaInventario.findUnique({ where: { id: entradaId } });
+    if (!entrada) throw new ErrorInventario('La entrada ya no existe');
+
+    const producto = await bloquearProducto(tx, entrada.productoId);
+    if (producto.stock < entrada.cantidad) {
+      throw new ErrorInventario(
+        `No se puede borrar: la entrada sumó ${entrada.cantidad} unidad(es) y solo quedan ${producto.stock} en stock ` +
+          '(el resto ya se vendió o se usó). Si la cantidad estaba mal, corrígela con "Ajustar por conteo físico".',
+      );
+    }
+
+    const stockRestante = producto.stock - entrada.cantidad;
+    // Promedio ponderado al revés: (valor total − valor de la entrada) / unidades que quedan.
+    // Si no queda nada se conserva el costo actual como referencia para la próxima venta o entrada.
+    const costoPromedio =
+      stockRestante > 0
+        ? Math.max(
+            0,
+            Math.round((producto.stock * producto.costoPromedio - entrada.cantidad * entrada.costoUnitario) / stockRestante),
+          )
+        : producto.costoPromedio;
+
+    await tx.producto.update({ where: { id: producto.id }, data: { stock: stockRestante, costoPromedio } });
+    await tx.entradaInventario.delete({ where: { id: entrada.id } });
+    return { productoId: producto.id, cantidad: entrada.cantidad };
+  });
+}
+
+/**
  * Ajuste por conteo físico. Si faltan unidades (se dañaron, se perdieron),
  * su costo se registra como gasto: esa plata ya salió del negocio y las
  * cuentas tienen que mostrarlo.
