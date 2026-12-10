@@ -1,4 +1,4 @@
-import type { MetodoPago, TipoVenta } from '@prisma/client';
+import type { MetodoPago, Prisma, TipoVenta } from '@prisma/client';
 import { withTenant } from '@/lib/rls';
 import { descontarStock, devolverStock, ErrorInventario } from './inventario';
 
@@ -71,10 +71,32 @@ export async function anularVenta(tenantId: string, ventaId: string) {
   });
 }
 
-export function listarVentas(tenantId: string, desde: Date, hasta: Date) {
+/**
+ * Ventas del período. Filtros opcionales: `metodoPago`, y `q`, que busca cada
+ * palabra en la descripción de los ítems, el cliente o la nota (todas las
+ * palabras deben aparecer en alguno de esos campos).
+ */
+export function listarVentas(
+  tenantId: string,
+  desde: Date,
+  hasta: Date,
+  filtros: { q?: string; metodoPago?: MetodoPago } = {},
+) {
+  const palabras = (filtros.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  const condiciones: Prisma.VentaWhereInput[] = palabras.map((w) => ({
+    OR: [
+      { items: { some: { descripcion: { contains: w, mode: 'insensitive' } } } },
+      { cliente: { contains: w, mode: 'insensitive' } },
+      { nota: { contains: w, mode: 'insensitive' } },
+    ],
+  }));
   return withTenant(tenantId, (tx) =>
     tx.venta.findMany({
-      where: { fecha: { gte: desde, lt: hasta } },
+      where: {
+        fecha: { gte: desde, lt: hasta },
+        ...(filtros.metodoPago ? { metodoPago: filtros.metodoPago } : {}),
+        ...(condiciones.length ? { AND: condiciones } : {}),
+      },
       orderBy: { fecha: 'desc' },
       include: { items: true, registradoPor: { select: { nombre: true } } },
     }),

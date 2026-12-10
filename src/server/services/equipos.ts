@@ -1,13 +1,44 @@
+import type { Prisma } from '@prisma/client';
 import { withTenant } from '@/lib/rls';
+import { digitosTelefono } from './clientes';
 
-export function listarEquipos(tenantId: string) {
-  return withTenant(tenantId, (tx) =>
-    tx.equipo.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: { cliente: { select: { id: true, nombre: true } } },
-    }),
+export const EQUIPOS_POR_PAGINA = 50;
+
+/**
+ * Lista de equipos con buscador y paginación. `q` busca cada palabra en el
+ * IMEI, la marca, el modelo, el color y el nombre o teléfono del cliente
+ * (todas las palabras deben aparecer en alguno de esos campos).
+ */
+export async function listarEquipos(tenantId: string, opciones: { q?: string; pagina?: number } = {}) {
+  const palabras = (opciones.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  const condiciones: Prisma.EquipoWhereInput[] = palabras.map((w) => {
+    const o: Prisma.EquipoWhereInput[] = [
+      { imei: { contains: w, mode: 'insensitive' } },
+      { marca: { contains: w, mode: 'insensitive' } },
+      { modelo: { contains: w, mode: 'insensitive' } },
+      { color: { contains: w, mode: 'insensitive' } },
+      { cliente: { nombre: { contains: w, mode: 'insensitive' } } },
+    ];
+    const digitos = digitosTelefono(w);
+    if (digitos.length >= 3) o.push({ cliente: { telefono: { contains: digitos } } });
+    return { OR: o };
+  });
+  const where: Prisma.EquipoWhereInput = condiciones.length ? { AND: condiciones } : {};
+  const pagina = Math.max(1, Math.floor(opciones.pagina ?? 1));
+
+  const [total, equipos] = await withTenant(tenantId, (tx) =>
+    Promise.all([
+      tx.equipo.count({ where }),
+      tx.equipo.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (pagina - 1) * EQUIPOS_POR_PAGINA,
+        take: EQUIPOS_POR_PAGINA,
+        include: { cliente: { select: { id: true, nombre: true, telefono: true } } },
+      }),
+    ]),
   );
+  return { total, pagina, equipos, paginas: Math.max(1, Math.ceil(total / EQUIPOS_POR_PAGINA)) };
 }
 
 /**

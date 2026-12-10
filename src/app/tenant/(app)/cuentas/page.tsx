@@ -20,6 +20,8 @@ const TIPO_MOV_LABELS: Record<string, string> = {
   COMPRA: 'Compra mercancía',
 };
 
+const MOVIMIENTOS_POR_PAGINA = 50;
+
 function fechaHora(f: Date): string {
   return new Date(f).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' });
 }
@@ -37,7 +39,7 @@ function fechaLarga(dia: string): string {
 export default async function CuentasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ periodo?: string; desde?: string; hasta?: string }>;
+  searchParams: Promise<{ periodo?: string; desde?: string; hasta?: string; mov?: string; pag?: string }>;
 }) {
   const session = await requireDueno();
   const sp = await searchParams;
@@ -63,6 +65,23 @@ export default async function CuentasPage({
         href: undefined as string | undefined,
       })),
   ].sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
+
+  // Movimientos: filtro por tipo y paginación (en memoria; ya vienen del período).
+  const tipoMov = sp.mov && sp.mov in TIPO_MOV_LABELS ? sp.mov : undefined;
+  const movFiltrados = tipoMov ? movimientos.filter((m) => m.tipo === tipoMov) : movimientos;
+  const paginasMov = Math.max(1, Math.ceil(movFiltrados.length / MOVIMIENTOS_POR_PAGINA));
+  const paginaMov = Math.min(paginasMov, Math.max(1, Math.floor(Number(sp.pag) || 1)));
+  const movPagina = movFiltrados.slice((paginaMov - 1) * MOVIMIENTOS_POR_PAGINA, paginaMov * MOVIMIENTOS_POR_PAGINA);
+  const urlMov = (cambios: { mov?: string; pag?: number }) => {
+    const p = new URLSearchParams({ periodo: rango.periodo });
+    if (rango.periodo === 'rango') {
+      p.set('desde', rango.desdeDia);
+      p.set('hasta', rango.hastaDia);
+    }
+    if (cambios.mov) p.set('mov', cambios.mov);
+    if (cambios.pag && cambios.pag > 1) p.set('pag', String(cambios.pag));
+    return `/cuentas?${p.toString()}#movimientos`;
+  };
 
   const titulo =
     rango.desdeDia === rango.hastaDia
@@ -107,7 +126,7 @@ export default async function CuentasPage({
       <div className="card">
         <h2>Por tipo de ingreso</h2>
         <div className="tabla-scroll">
-          <table className="data-table">
+          <table className="data-table tabla-tarjetas">
             <thead>
               <tr>
                 <th>Tipo</th>
@@ -121,42 +140,42 @@ export default async function CuentasPage({
             <tbody>
               {r.categorias.map((c) => (
                 <tr key={c.tipo}>
-                  <td>{c.tipo === 'REPARACION' ? 'Reparaciones' : TIPO_VENTA_LABELS[c.tipo]}</td>
-                  <td className="num">{c.cantidad}</td>
-                  <td className="num">{formatoCOP(c.ingreso)}</td>
-                  <td className="num">{formatoCOP(c.costo)}</td>
-                  <td className={`num ${c.ganancia < 0 ? 'texto-danger' : ''}`}>
+                  <td className="celda-titulo">{c.tipo === 'REPARACION' ? 'Reparaciones' : TIPO_VENTA_LABELS[c.tipo]}</td>
+                  <td data-label="Cant." className="num">{c.cantidad}</td>
+                  <td data-label="Ingresó" className="num">{formatoCOP(c.ingreso)}</td>
+                  <td data-label="Me costó" className="num">{formatoCOP(c.costo)}</td>
+                  <td data-label="Gané" className={`num ${c.ganancia < 0 ? 'texto-danger' : ''}`}>
                     <strong>{formatoCOP(c.ganancia)}</strong>
                   </td>
-                  <td className="num">{margenPct(c.ingreso, c.ganancia)}</td>
+                  <td data-label="Margen" className="num">{margenPct(c.ingreso, c.ganancia)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <td>Ganancia bruta</td>
+                <td className="celda-titulo">Ganancia bruta</td>
                 <td></td>
-                <td className="num">{formatoCOP(r.ingresos)}</td>
-                <td className="num">{formatoCOP(r.costos)}</td>
-                <td className="num">
+                <td data-label="Ingresó" className="num">{formatoCOP(r.ingresos)}</td>
+                <td data-label="Me costó" className="num">{formatoCOP(r.costos)}</td>
+                <td data-label="Gané" className="num">
                   <strong>{formatoCOP(r.gananciaBruta)}</strong>
                 </td>
-                <td className="num">{margenPct(r.ingresos, r.gananciaBruta)}</td>
+                <td data-label="Margen" className="num">{margenPct(r.ingresos, r.gananciaBruta)}</td>
               </tr>
               <tr>
-                <td>− Gastos del local</td>
+                <td className="celda-titulo">− Gastos del local</td>
                 <td></td>
                 <td></td>
                 <td></td>
-                <td className="num texto-danger">{formatoCOP(r.totalGastos)}</td>
+                <td data-label="Monto" className="num texto-danger">{formatoCOP(r.totalGastos)}</td>
                 <td></td>
               </tr>
               <tr className="fila-total">
-                <td>Ganancia real</td>
+                <td className="celda-titulo">Ganancia real</td>
                 <td></td>
                 <td></td>
                 <td></td>
-                <td className={`num ${r.utilidadNeta < 0 ? 'texto-danger' : 'texto-ok'}`}>
+                <td data-label="Monto" className={`num ${r.utilidadNeta < 0 ? 'texto-danger' : 'texto-ok'}`}>
                   {formatoCOP(r.utilidadNeta)}
                 </td>
                 <td></td>
@@ -270,7 +289,7 @@ export default async function CuentasPage({
           <p className="empty-state">Ninguna reparación entregada en el período.</p>
         ) : (
           <div className="tabla-scroll">
-            <table className="data-table">
+            <table className="data-table tabla-tarjetas">
               <thead>
                 <tr>
                   <th>Orden</th>
@@ -283,16 +302,16 @@ export default async function CuentasPage({
               <tbody>
                 {r.reparacionesEntregadas.map((x) => (
                   <tr key={x.reparacionId}>
-                    <td>
+                    <td data-label="Orden">
                       <a href={`/reparaciones/${x.reparacionId}`}>#{x.numeroOrden}</a>
                     </td>
-                    <td>
+                    <td data-label="Equipo">
                       {x.equipo}
                       <br />
                       <small style={{ color: 'var(--text-muted)' }}>{x.cliente}</small>
                     </td>
-                    <td className="num">{formatoCOP(x.ingreso)}</td>
-                    <td className="num">
+                    <td data-label="Cobrado" className="num">{formatoCOP(x.ingreso)}</td>
+                    <td data-label="Costos" className="num">
                       {x.costo === 0 ? (
                         <a href={`/reparaciones/${x.reparacionId}#costos`} className="texto-alerta">
                           Sin registrar
@@ -301,7 +320,7 @@ export default async function CuentasPage({
                         formatoCOP(x.costo)
                       )}
                     </td>
-                    <td className="num">
+                    <td data-label="Ganancia" className="num">
                       <strong>{formatoCOP(x.ganancia)}</strong>
                     </td>
                   </tr>
@@ -312,35 +331,75 @@ export default async function CuentasPage({
         )}
       </div>
 
-      <div className="card">
+      <div className="card" id="movimientos">
         <h2>Movimientos</h2>
-        {movimientos.length === 0 ? (
-          <p className="empty-state">No hay movimientos en el período.</p>
+        <div className="filtros-estado" style={{ marginBottom: 12 }}>
+          <a href={urlMov({})} className={`btn btn-sm ${!tipoMov ? 'btn-primary' : 'btn-secondary'}`}>
+            Todos
+          </a>
+          {Object.entries(TIPO_MOV_LABELS).map(([v, l]) => (
+            <a key={v} href={urlMov({ mov: v })} className={`btn btn-sm ${tipoMov === v ? 'btn-primary' : 'btn-secondary'}`}>
+              {l}
+            </a>
+          ))}
+        </div>
+        {movFiltrados.length === 0 ? (
+          <p className="empty-state">
+            {tipoMov ? 'No hay movimientos de este tipo en el período.' : 'No hay movimientos en el período.'}
+          </p>
         ) : (
-          <div className="tabla-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Tipo</th>
-                  <th>Detalle</th>
-                  <th className="num">Entra</th>
-                  <th className="num">Sale</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movimientos.map((m, i) => (
-                  <tr key={i}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fechaHora(m.fecha)}</td>
-                    <td>{TIPO_MOV_LABELS[m.tipo]}</td>
-                    <td>{m.href ? <a href={m.href}>{m.descripcion}</a> : m.descripcion}</td>
-                    <td className="num texto-ok">{m.ingreso ? formatoCOP(m.ingreso) : ''}</td>
-                    <td className="num texto-danger">{m.egreso ? formatoCOP(m.egreso) : ''}</td>
+          <>
+            <p className="listado-conteo">
+              {movFiltrados.length} {movFiltrados.length === 1 ? 'movimiento' : 'movimientos'}
+              {paginasMov > 1 ? ` · página ${paginaMov} de ${paginasMov}` : ''}
+            </p>
+            <div className="tabla-scroll">
+              <table className="data-table tabla-tarjetas">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Tipo</th>
+                    <th>Detalle</th>
+                    <th className="num">Entra</th>
+                    <th className="num">Sale</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {movPagina.map((m, i) => (
+                    <tr key={i}>
+                      <td data-label="Fecha" style={{ whiteSpace: 'nowrap' }}>
+                        {fechaHora(m.fecha)}
+                      </td>
+                      <td data-label="Tipo">{TIPO_MOV_LABELS[m.tipo]}</td>
+                      <td data-label="Detalle">{m.href ? <a href={m.href}>{m.descripcion}</a> : m.descripcion}</td>
+                      <td data-label="Entra" className={`num texto-ok ${m.ingreso ? '' : 'celda-vacia'}`}>
+                        {m.ingreso ? formatoCOP(m.ingreso) : ''}
+                      </td>
+                      <td data-label="Sale" className={`num texto-danger ${m.egreso ? '' : 'celda-vacia'}`}>
+                        {m.egreso ? formatoCOP(m.egreso) : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {paginasMov > 1 ? (
+              <nav className="paginacion" aria-label="Páginas de movimientos">
+                {paginaMov > 1 ? (
+                  <a className="btn btn-secondary" href={urlMov({ mov: tipoMov, pag: paginaMov - 1 })}>
+                    ← Más recientes
+                  </a>
+                ) : (
+                  <span />
+                )}
+                {paginaMov < paginasMov ? (
+                  <a className="btn btn-secondary" href={urlMov({ mov: tipoMov, pag: paginaMov + 1 })}>
+                    Más antiguos →
+                  </a>
+                ) : null}
+              </nav>
+            ) : null}
+          </>
         )}
       </div>
 

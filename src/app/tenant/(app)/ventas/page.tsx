@@ -1,9 +1,9 @@
 import { requireSession } from '@/lib/auth/guards';
 import { hoyBogota, rangoPeriodo } from '@/lib/fechas-bogota';
-import { formatoCOP, METODO_PAGO_LABELS, TIPO_PAGO_REPARACION_LABELS, TIPO_VENTA_LABELS } from '@/lib/cuentas-labels';
+import type { MetodoPago } from '@prisma/client';
+import { formatoCOP, METODO_PAGO_LABELS, TIPO_VENTA_LABELS } from '@/lib/cuentas-labels';
 import { listarProductos } from '@/server/services/inventario';
 import { listarVentas } from '@/server/services/ventas';
-import { listarPagosReparacion } from '@/server/services/pagos-reparacion';
 import { VentaForm } from '@/components/tenant/venta-form';
 import { PeriodoFiltro } from '@/components/tenant/periodo-filtro';
 import { anularVentaAction, registrarVentaAction } from './actions';
@@ -24,24 +24,44 @@ function fechaHora(fecha: Date) {
 export default async function VentasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; ok?: string; periodo?: string; desde?: string; hasta?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    ok?: string;
+    periodo?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+    metodo?: string;
+  }>;
 }) {
   const session = await requireSession();
   const esDueno = session.user.rol === 'DUENO';
   const sp = await searchParams;
   const rango = rangoPeriodo(sp.periodo, sp.desde, sp.hasta);
+  const q = (sp.q ?? '').slice(0, 100);
+  const metodo = sp.metodo && sp.metodo in METODO_PAGO_LABELS ? (sp.metodo as MetodoPago) : undefined;
 
-  const [productos, ventas, pagos] = await Promise.all([
+  const [productos, ventas] = await Promise.all([
     listarProductos(session.user.tenantId),
-    listarVentas(session.user.tenantId, rango.desde, rango.hasta),
-    listarPagosReparacion(session.user.tenantId, rango.desde, rango.hasta),
+    listarVentas(session.user.tenantId, rango.desde, rango.hasta, { q, metodoPago: metodo }),
   ]);
-  const totalPagos = pagos.reduce((s, p) => s + (p.tipo === 'DEVOLUCION' ? -p.monto : p.monto), 0);
 
   const activas = ventas.filter((v) => !v.anulada);
   const totalPeriodo = activas.reduce((s, v) => s + v.total, 0);
   const costoPeriodo = activas.reduce((s, v) => s + v.costoTotal, 0);
-  const volver = `/ventas?periodo=${rango.periodo}${rango.periodo === 'rango' ? `&desde=${rango.desdeDia}&hasta=${rango.hastaDia}` : ''}`;
+  // URL del listado con el período y los filtros actuales (para "Limpiar" y para volver tras anular).
+  const urlVentas = (filtros: { q?: string; metodo?: string }) => {
+    const p = new URLSearchParams({ periodo: rango.periodo });
+    if (rango.periodo === 'rango') {
+      p.set('desde', rango.desdeDia);
+      p.set('hasta', rango.hastaDia);
+    }
+    if (filtros.q) p.set('q', filtros.q);
+    if (filtros.metodo) p.set('metodo', filtros.metodo);
+    return `/ventas?${p.toString()}`;
+  };
+  const volver = urlVentas({ q, metodo });
+  const filtrando = Boolean(q || metodo);
 
   return (
     <>
@@ -96,11 +116,52 @@ export default async function VentasPage({
         </div>
         <PeriodoFiltro base="/ventas" periodo={rango.periodo} desdeDia={rango.desdeDia} hastaDia={rango.hastaDia} />
 
+        <form className="buscador-listado" action="/ventas">
+          <input type="hidden" name="periodo" value={rango.periodo} />
+          {rango.periodo === 'rango' ? (
+            <>
+              <input type="hidden" name="desde" value={rango.desdeDia} />
+              <input type="hidden" name="hasta" value={rango.hastaDia} />
+            </>
+          ) : null}
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            aria-label="Buscar ventas"
+            placeholder="Buscar por producto, cliente o nota"
+          />
+          <select name="metodo" defaultValue={metodo ?? ''} aria-label="Método de pago">
+            <option value="">Todos los pagos</option>
+            {Object.entries(METODO_PAGO_LABELS).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="btn btn-primary">
+            Buscar
+          </button>
+          {filtrando ? (
+            <a className="btn btn-secondary" href={urlVentas({})}>
+              Limpiar
+            </a>
+          ) : null}
+        </form>
+
         {ventas.length === 0 ? (
-          <p className="empty-state">No hay ventas en este período.</p>
+          <p className="empty-state">
+            {filtrando ? 'No hay ventas con esa búsqueda en este período.' : 'No hay ventas en este período.'}
+          </p>
         ) : (
+          <>
+          {filtrando ? (
+            <p className="listado-conteo">
+              {ventas.length} {ventas.length === 1 ? 'venta' : 'ventas'} con esa búsqueda
+            </p>
+          ) : null}
           <div className="tabla-scroll">
-            <table className="data-table">
+            <table className="data-table tabla-tarjetas">
               <thead>
                 <tr>
                   <th>Fecha</th>
@@ -114,8 +175,8 @@ export default async function VentasPage({
               <tbody>
                 {ventas.map((v) => (
                   <tr key={v.id} className={v.anulada ? 'fila-anulada' : ''}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fechaHora(v.fecha)}</td>
-                    <td>
+                    <td data-label="Fecha" style={{ whiteSpace: 'nowrap' }}>{fechaHora(v.fecha)}</td>
+                    <td data-label="Detalle">
                       {v.items.map((i) => (
                         <div key={i.id}>
                           {i.cantidad} × {i.descripcion}{' '}
@@ -129,10 +190,14 @@ export default async function VentasPage({
                         {v.anulada ? ' · ANULADA' : ''}
                       </small>
                     </td>
-                    <td>{METODO_PAGO_LABELS[v.metodoPago]}</td>
-                    <td className="num">{formatoCOP(v.total)}</td>
-                    {esDueno ? <td className="num">{formatoCOP(v.total - v.costoTotal)}</td> : null}
-                    <td>
+                    <td data-label="Pago">{METODO_PAGO_LABELS[v.metodoPago]}</td>
+                    <td data-label="Total" className="num">{formatoCOP(v.total)}</td>
+                    {esDueno ? (
+                      <td data-label="Ganancia" className="num">
+                        {formatoCOP(v.total - v.costoTotal)}
+                      </td>
+                    ) : null}
+                    <td className="celda-acciones">
                       {esDueno && !v.anulada ? (
                         <form action={anularVentaAction} data-confirmar={`¿Anular esta venta de ${formatoCOP(v.total)}? Los productos vuelven al inventario.`}>
                           <input type="hidden" name="id" value={v.id} />
@@ -148,65 +213,15 @@ export default async function VentasPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
-      </div>
-
-      <div className="card">
-        <div className="card-header-row">
-          <h2 style={{ margin: 0 }}>Pagos de reparaciones</h2>
-          <div className="totales-inline">
-            <span>
-              Entró: <strong>{formatoCOP(totalPagos)}</strong>
-            </span>
-            <span>
-              Total en caja: <strong className="texto-ok">{formatoCOP(totalPeriodo + totalPagos)}</strong>
-            </span>
-          </div>
-        </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', marginTop: 0 }}>
-          Abonos que dejan los clientes y lo que pagan al recoger el equipo, en el mismo período. Se registran desde
-          cada orden.
-        </p>
-        {pagos.length === 0 ? (
-          <p className="empty-state">No hay pagos de reparaciones en este período.</p>
-        ) : (
-          <div className="tabla-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Orden</th>
-                  <th>Tipo</th>
-                  <th>Pago</th>
-                  <th className="num">Monto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagos.map((p) => (
-                  <tr key={p.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fechaHora(p.fecha)}</td>
-                    <td>
-                      <a href={`/reparaciones/${p.reparacion.id}`}>
-                        #{p.reparacion.numeroOrden} — {p.reparacion.equipo.marca} {p.reparacion.equipo.modelo}
-                      </a>
-                      <br />
-                      <small style={{ color: 'var(--text-muted)' }}>
-                        {p.reparacion.cliente.nombre} · {p.registradoPor.nombre}
-                        {p.nota ? ` · ${p.nota}` : ''}
-                      </small>
-                    </td>
-                    <td>{TIPO_PAGO_REPARACION_LABELS[p.tipo]}</td>
-                    <td>{METODO_PAGO_LABELS[p.metodoPago]}</td>
-                    <td className={`num ${p.tipo === 'DEVOLUCION' ? 'texto-danger' : ''}`}>
-                      {p.tipo === 'DEVOLUCION' ? '−' : ''}
-                      {formatoCOP(p.monto)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {esDueno ? (
+          <p style={{ margin: '12px 0 0', fontSize: '0.8125rem' }}>
+            <a href={`/cuentas?periodo=${rango.periodo}${rango.periodo === 'rango' ? `&desde=${rango.desdeDia}&hasta=${rango.hastaDia}` : ''}`}>
+              Ver pagos de reparaciones y caja en Cuentas →
+            </a>
+          </p>
+        ) : null}
       </div>
     </>
   );
