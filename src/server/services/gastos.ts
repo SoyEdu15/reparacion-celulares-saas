@@ -26,6 +26,30 @@ export function listarGastos(tenantId: string, desde: Date, hasta: Date) {
   );
 }
 
+/**
+ * Compras de mercancía (entradas de inventario, incluido el stock inicial de
+ * cada producto) en el rango, con la fecha en que se compraron. Se muestran en
+ * Gastos como salida de plata; no se borran desde ahí porque mueven el stock.
+ */
+export function listarComprasMercancia(tenantId: string, desde: Date, hasta: Date) {
+  return withTenant(tenantId, (tx) =>
+    tx.entradaInventario.findMany({
+      where: { fecha: { gte: desde, lt: hasta } },
+      orderBy: { fecha: 'desc' },
+      select: {
+        id: true,
+        fecha: true,
+        cantidad: true,
+        costoUnitario: true,
+        proveedor: true,
+        nota: true,
+        producto: { select: { id: true, nombre: true } },
+        registradoPor: { select: { nombre: true } },
+      },
+    }),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Costos de una reparación puntual
 // ---------------------------------------------------------------------------

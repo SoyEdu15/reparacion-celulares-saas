@@ -1,7 +1,7 @@
 import { requireDueno } from '@/lib/auth/guards';
 import { hoyBogota, rangoPeriodo } from '@/lib/fechas-bogota';
 import { CATEGORIA_GASTO_LABELS, formatoCOP } from '@/lib/cuentas-labels';
-import { listarGastos } from '@/server/services/gastos';
+import { listarComprasMercancia, listarGastos } from '@/server/services/gastos';
 import { PeriodoFiltro } from '@/components/tenant/periodo-filtro';
 import { eliminarGastoAction, registrarGastoAction } from './actions';
 
@@ -17,8 +17,39 @@ export default async function GastosPage({
   const session = await requireDueno();
   const sp = await searchParams;
   const rango = rangoPeriodo(sp.periodo ?? 'mes', sp.desde, sp.hasta);
-  const gastos = await listarGastos(session.user.tenantId, rango.desde, rango.hasta);
-  const total = gastos.reduce((s, g) => s + g.monto, 0);
+  const [gastos, compras] = await Promise.all([
+    listarGastos(session.user.tenantId, rango.desde, rango.hasta),
+    listarComprasMercancia(session.user.tenantId, rango.desde, rango.hasta),
+  ]);
+  const totalGastos = gastos.reduce((s, g) => s + g.monto, 0);
+  const totalCompras = compras.reduce((s, c) => s + c.cantidad * c.costoUnitario, 0);
+  const total = totalGastos + totalCompras;
+
+  // Gastos generales y compras de mercancía en una sola lista, por fecha.
+  type Fila =
+    | { clase: 'gasto'; id: string; fecha: Date; categoria: string; descripcion: string; quien: string; monto: number }
+    | { clase: 'compra'; id: string; fecha: Date; categoria: string; descripcion: string; quien: string; monto: number; productoId: string };
+  const filas: Fila[] = [
+    ...gastos.map((g) => ({
+      clase: 'gasto' as const,
+      id: g.id,
+      fecha: g.fecha,
+      categoria: CATEGORIA_GASTO_LABELS[g.categoria] ?? g.categoria,
+      descripcion: g.descripcion,
+      quien: g.registradoPor.nombre,
+      monto: g.monto,
+    })),
+    ...compras.map((c) => ({
+      clase: 'compra' as const,
+      id: c.id,
+      fecha: c.fecha,
+      categoria: 'Compra de mercancía',
+      descripcion: `${c.cantidad} × ${c.producto.nombre} a ${formatoCOP(c.costoUnitario)}${c.proveedor ? ` · ${c.proveedor}` : ''}${c.nota ? ` · ${c.nota}` : ''}`,
+      quien: c.registradoPor.nombre,
+      monto: c.cantidad * c.costoUnitario,
+      productoId: c.producto.id,
+    })),
+  ].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
   const volver = `/gastos?periodo=${rango.periodo}${rango.periodo === 'rango' ? `&desde=${rango.desdeDia}&hasta=${rango.hastaDia}` : ''}`;
 
   return (
@@ -34,7 +65,8 @@ export default async function GastosPage({
         <h2>Nuevo gasto</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', marginTop: 0 }}>
           Gastos generales: arriendo, luz, transporte para traer mercancía, insumos (alcohol, B-7000, estaño)… Lo que gastes
-          en una reparación puntual (la pantalla de un cliente) regístralo dentro de esa orden.
+          en una reparación puntual (la pantalla de un cliente) regístralo dentro de esa orden. Las compras de mercancía
+          se registran en <a href="/inventario">Inventario</a> y aparecen aquí solas, con la fecha en que se compraron.
         </p>
         <form action={registrarGastoAction} className="form-grid">
           <label className="form-field">
@@ -76,12 +108,18 @@ export default async function GastosPage({
           <h2 style={{ margin: 0 }}>Gastos registrados</h2>
           <div className="totales-inline">
             <span>
+              Gastos generales: <strong>{formatoCOP(totalGastos)}</strong>
+            </span>
+            <span>
+              Mercancía: <strong>{formatoCOP(totalCompras)}</strong>
+            </span>
+            <span>
               Total: <strong className="texto-danger">{formatoCOP(total)}</strong>
             </span>
           </div>
         </div>
         <PeriodoFiltro base="/gastos" periodo={rango.periodo} desdeDia={rango.desdeDia} hastaDia={rango.hastaDia} />
-        {gastos.length === 0 ? (
+        {filas.length === 0 ? (
           <p className="empty-state">No hay gastos en este período.</p>
         ) : (
           <div className="tabla-scroll">
@@ -96,24 +134,30 @@ export default async function GastosPage({
                 </tr>
               </thead>
               <tbody>
-                {gastos.map((g) => (
-                  <tr key={g.id}>
+                {filas.map((g) => (
+                  <tr key={`${g.clase}-${g.id}`}>
                     <td style={{ whiteSpace: 'nowrap' }}>{fecha(g.fecha)}</td>
-                    <td>{CATEGORIA_GASTO_LABELS[g.categoria]}</td>
+                    <td>{g.categoria}</td>
                     <td>
                       {g.descripcion}
                       <br />
-                      <small style={{ color: 'var(--text-muted)' }}>{g.registradoPor.nombre}</small>
+                      <small style={{ color: 'var(--text-muted)' }}>{g.quien}</small>
                     </td>
                     <td className="num">{formatoCOP(g.monto)}</td>
                     <td>
-                      <form action={eliminarGastoAction}>
-                        <input type="hidden" name="id" value={g.id} />
-                        <input type="hidden" name="volver" value={volver} />
-                        <button type="submit" className="btn btn-danger btn-sm">
-                          Eliminar
-                        </button>
-                      </form>
+                      {g.clase === 'gasto' ? (
+                        <form action={eliminarGastoAction}>
+                          <input type="hidden" name="id" value={g.id} />
+                          <input type="hidden" name="volver" value={volver} />
+                          <button type="submit" className="btn btn-danger btn-sm">
+                            Eliminar
+                          </button>
+                        </form>
+                      ) : (
+                        <a className="btn btn-secondary btn-sm" href={`/inventario/${g.productoId}`}>
+                          Ver producto
+                        </a>
+                      )}
                     </td>
                   </tr>
                 ))}
