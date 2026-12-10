@@ -1,6 +1,9 @@
 import { auth } from '@/lib/auth/tenant-auth';
 import { obtenerMetricas } from '@/server/services/metricas';
+import { resumenPorCobrar } from '@/server/services/por-cobrar';
 import { ESTADO_LABELS, badgeClassParaEstado } from '@/lib/estados-reparacion';
+
+const TARJETA_ENLACE = { marginBottom: 0, textDecoration: 'none', color: 'inherit' } as const;
 
 function formatoCOP(valor: number): string {
   return valor.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
@@ -14,7 +17,11 @@ export default async function DashboardPage() {
   const session = await auth();
   if (!session?.user) return null;
 
-  const metricas = await obtenerMetricas(session.user.tenantId);
+  const esDueno = session.user.rol === 'DUENO';
+  const [metricas, porCobrar] = await Promise.all([
+    obtenerMetricas(session.user.tenantId),
+    esDueno ? resumenPorCobrar(session.user.tenantId) : null,
+  ]);
 
   return (
     <>
@@ -24,7 +31,7 @@ export default async function DashboardPage() {
 
       <div className="form-grid" style={{ marginBottom: 20 }}>
         {/* La plata del local solo la ve el dueño, igual que en Ventas y Cuentas. */}
-        {session.user.rol === 'DUENO' ? (
+        {esDueno ? (
           <div className="card" style={{ marginBottom: 0 }}>
             <h2>Ingresos este mes</h2>
             <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{formatoCOP(metricas.ingresosMes)}</p>
@@ -33,27 +40,39 @@ export default async function DashboardPage() {
             </p>
           </div>
         ) : null}
+        <a href="/reparaciones?estado=LISTO_PARA_ENTREGA" className="card" style={TARJETA_ENLACE}>
+          <h2>Listos para entregar</h2>
+          <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{metricas.listosParaEntregar}</p>
+          {metricas.abandonadas > 0 ? (
+            <p style={{ color: 'var(--danger)', fontSize: '0.75rem', margin: '4px 0 0' }}>
+              {metricas.abandonadas} marcada(s) como abandonada(s)
+            </p>
+          ) : (
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', margin: '4px 0 0' }}>Avísale al cliente que pase</p>
+          )}
+        </a>
+        <a href="/reparaciones?estado=ESPERANDO_APROBACION_CLIENTE" className="card" style={TARJETA_ENLACE}>
+          <h2>Esperando aprobación</h2>
+          <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{metricas.esperandoAprobacion}</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', margin: '4px 0 0' }}>El cliente debe aceptar el presupuesto</p>
+        </a>
+        {porCobrar ? (
+          <a href="/por-cobrar" className="card" style={TARJETA_ENLACE}>
+            <h2>Por cobrar</h2>
+            <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{formatoCOP(porCobrar.total)}</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', margin: '4px 0 0' }}>
+              {porCobrar.cantidad} orden(es) con saldo
+            </p>
+          </a>
+        ) : null}
         <div className="card" style={{ marginBottom: 0 }}>
           <h2>Tiempo promedio de reparación</h2>
           <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>
             {metricas.tiempoPromedioDias != null ? `${metricas.tiempoPromedioDias.toFixed(1)} días` : '—'}
           </p>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', margin: '4px 0 0' }}>
-            Desde el ingreso hasta la entrega
+            Del ingreso a la entrega, últimos 90 días
           </p>
-        </div>
-        <div className="card" style={{ marginBottom: 0 }}>
-          <h2>Clientes</h2>
-          <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{metricas.totalClientes}</p>
-        </div>
-        <div className="card" style={{ marginBottom: 0 }}>
-          <h2>Reparaciones totales</h2>
-          <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{metricas.totalReparaciones}</p>
-          {metricas.abandonadas > 0 ? (
-            <p style={{ color: 'var(--danger)', fontSize: '0.75rem', margin: '4px 0 0' }}>
-              {metricas.abandonadas} marcada(s) como abandonada(s)
-            </p>
-          ) : null}
         </div>
       </div>
 

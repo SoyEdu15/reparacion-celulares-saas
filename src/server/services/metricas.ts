@@ -14,26 +14,29 @@ export type Metricas = {
   tiempoPromedioDias: number | null;
   ingresosMes: number;
   facturasMesCount: number;
-  totalClientes: number;
-  totalReparaciones: number;
+  listosParaEntregar: number;
+  esperandoAprobacion: number;
   abandonadas: number;
   garantiasPorVencer: GarantiaPorVencer[];
 };
 
 const DIAS_ALERTA_GARANTIA = 7;
+/** El tiempo promedio mira solo lo reciente: así refleja cómo trabaja hoy el taller y no recorre todo el historial. */
+const DIAS_TIEMPO_PROMEDIO = 90;
 
 /** Dashboard del dueño (sección 9, Fase 4): ingresos, tiempo promedio y alertas de garantía por vencer. */
 export async function obtenerMetricas(tenantId: string): Promise<Metricas> {
   const ahora = new Date();
   const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
   const limiteAlertaGarantia = new Date(ahora.getTime() + DIAS_ALERTA_GARANTIA * 24 * 60 * 60 * 1000);
+  const desdeTiempoPromedio = new Date(ahora.getTime() - DIAS_TIEMPO_PROMEDIO * 24 * 60 * 60 * 1000);
 
   return withTenant(tenantId, async (tx) => {
-    const [grupoPorEstado, entregadas, facturasMes, totalClientes, totalReparaciones, abandonadas, garantiasPorVencerRaw] =
+    const [grupoPorEstado, entregadas, facturasMes, abandonadas, garantiasPorVencerRaw] =
       await Promise.all([
         tx.reparacion.groupBy({ by: ['estado'], _count: { _all: true } }),
         tx.reparacion.findMany({
-          where: { estado: 'ENTREGADO', fechaEntregaReal: { not: null } },
+          where: { estado: 'ENTREGADO', fechaEntregaReal: { gte: desdeTiempoPromedio } },
           select: { fechaRecibido: true, fechaEntregaReal: true },
         }),
         tx.factura.aggregate({
@@ -41,8 +44,6 @@ export async function obtenerMetricas(tenantId: string): Promise<Metricas> {
           _count: { _all: true },
           where: { createdAt: { gte: inicioMes } },
         }),
-        tx.cliente.count(),
-        tx.reparacion.count(),
         tx.reparacion.count({ where: { marcadoAbandonado: true } }),
         tx.reparacion.findMany({
           where: { fechaFinGarantia: { gte: ahora, lte: limiteAlertaGarantia } },
@@ -80,8 +81,8 @@ export async function obtenerMetricas(tenantId: string): Promise<Metricas> {
       tiempoPromedioDias,
       ingresosMes: facturasMes._sum.total ?? 0,
       facturasMesCount: facturasMes._count._all,
-      totalClientes,
-      totalReparaciones,
+      listosParaEntregar: conteoPorEstado.get('LISTO_PARA_ENTREGA') ?? 0,
+      esperandoAprobacion: conteoPorEstado.get('ESPERANDO_APROBACION_CLIENTE') ?? 0,
       abandonadas,
       garantiasPorVencer,
     };
