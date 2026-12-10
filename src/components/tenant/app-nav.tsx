@@ -16,7 +16,8 @@ export async function AppNav() {
     { href: '/ingreso', label: 'Nuevo ingreso' },
     { href: '/reparaciones', label: 'Reparaciones' },
     { href: '/clientes', label: 'Clientes' },
-    { href: '/equipos', label: 'Equipos' },
+    // Equipos no va en el menú: se llega desde la ficha del cliente.
+    ...(esDueno ? [{ href: '/por-cobrar', label: 'Por cobrar' }] : []),
     { href: '/ventas', label: 'Ventas' },
     ...(esDueno
       ? [
