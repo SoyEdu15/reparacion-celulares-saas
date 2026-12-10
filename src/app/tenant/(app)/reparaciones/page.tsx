@@ -6,14 +6,25 @@ import { ESTADO_LABELS, ESTADOS_ORDEN, badgeClassParaEstado } from '@/lib/estado
 export default async function ReparacionesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string }>;
+  searchParams: Promise<{ estado?: string; q?: string; pagina?: string }>;
 }) {
   const session = await requireSession();
-  const { estado } = await searchParams;
-  const reparaciones = await listarReparaciones(
-    session.user.tenantId,
-    estado && estado in ESTADO_LABELS ? (estado as EstadoReparacion) : undefined,
-  );
+  const sp = await searchParams;
+  const estado = sp.estado && sp.estado in ESTADO_LABELS ? (sp.estado as EstadoReparacion) : undefined;
+  const q = (sp.q ?? '').slice(0, 100);
+  const { reparaciones, total, pagina, paginas } = await listarReparaciones(session.user.tenantId, {
+    estado,
+    q,
+    pagina: Number(sp.pagina) || 1,
+  });
+  // Enlaces que conservan la búsqueda y el filtro.
+  const url = (cambios: Record<string, string | number | undefined>) => {
+    const p = new URLSearchParams();
+    const todo = { estado, q: q || undefined, ...cambios };
+    for (const [k, v] of Object.entries(todo)) if (v !== undefined && v !== '' && !(k === 'pagina' && String(v) === '1')) p.set(k, String(v));
+    const s = p.toString();
+    return s ? `/reparaciones?${s}` : '/reparaciones';
+  };
 
   return (
     <>
@@ -22,20 +33,44 @@ export default async function ReparacionesPage({
       </div>
 
       <div className="card">
+        <form className="buscador-listado" action="/reparaciones">
+          {estado ? <input type="hidden" name="estado" value={estado} /> : null}
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            aria-label="Buscar reparaciones"
+            placeholder="Buscar por # de orden, cliente, teléfono, marca, modelo o IMEI"
+          />
+          <button type="submit" className="btn btn-primary">
+            Buscar
+          </button>
+          {q ? (
+            <a className="btn btn-secondary" href={url({ q: undefined, pagina: undefined })}>
+              Limpiar
+            </a>
+          ) : null}
+        </form>
         <div className="filtros-estado" style={{ marginBottom: reparaciones.length ? 16 : 0 }}>
-          <a href="/reparaciones" className={`btn ${!estado ? 'btn-primary' : 'btn-secondary'}`}>
+          <a href={url({ estado: undefined, pagina: undefined })} className={`btn ${!estado ? 'btn-primary' : 'btn-secondary'}`}>
             Todas
           </a>
           {ESTADOS_ORDEN.map((e) => (
-            <a key={e} href={`/reparaciones?estado=${e}`} className={`btn ${estado === e ? 'btn-primary' : 'btn-secondary'}`}>
+            <a key={e} href={url({ estado: e, pagina: undefined })} className={`btn ${estado === e ? 'btn-primary' : 'btn-secondary'}`}>
               {ESTADO_LABELS[e]}
             </a>
           ))}
         </div>
 
         {reparaciones.length === 0 ? (
-          <p className="empty-state">No hay reparaciones con este filtro.</p>
+          <p className="empty-state">{q ? `No hay reparaciones que coincidan con “${q}”.` : 'No hay reparaciones con este filtro.'}</p>
         ) : (
+          <>
+          <p className="listado-conteo">
+            {total} {total === 1 ? 'reparación' : 'reparaciones'}
+            {paginas > 1 ? ` · página ${pagina} de ${paginas}` : ''}
+          </p>
+          <div className="tabla-scroll">
           <table className="data-table">
             <thead>
               <tr>
@@ -68,6 +103,22 @@ export default async function ReparacionesPage({
               ))}
             </tbody>
           </table>
+          </div>
+          {paginas > 1 ? (
+            <nav className="paginacion" aria-label="Páginas">
+              {pagina > 1 ? (
+                <a className="btn btn-secondary" href={url({ pagina: pagina - 1 })}>
+                  ← Anteriores
+                </a>
+              ) : null}
+              {pagina < paginas ? (
+                <a className="btn btn-secondary" href={url({ pagina: pagina + 1 })}>
+                  Más antiguas →
+                </a>
+              ) : null}
+            </nav>
+          ) : null}
+          </>
         )}
       </div>
     </>

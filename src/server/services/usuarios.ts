@@ -33,9 +33,11 @@ export async function editarUsuario(
   data: { id: string; nombre: string; email: string; password?: string },
 ) {
   const passwordHash = data.password ? await hash(data.password) : undefined;
+  // Desde Técnicos solo se edita a técnicos: el dueño cambia sus datos en su
+  // perfil (con su contraseña actual), no por esta vía.
   return withTenant(tenantId, (tx) =>
     tx.usuario.update({
-      where: { id: data.id },
+      where: { id: data.id, rol: 'TECNICO' },
       data: {
         nombre: data.nombre,
         email: data.email,
@@ -77,6 +79,10 @@ export async function cambiarPasswordPropia(
  * (auditoría). "Eliminar" un técnico se implementa como desactivar
  * (activo = false) — deja de poder loguearse pero el historial se conserva.
  */
-export function toggleActivoUsuario(tenantId: string, id: string, activo: boolean) {
-  return withTenant(tenantId, (tx) => tx.usuario.update({ where: { id }, data: { activo } }));
+export async function toggleActivoUsuario(tenantId: string, id: string, activo: boolean): Promise<boolean> {
+  // Nunca al dueño: desactivarlo dejaría el taller sin nadie que pueda entrar.
+  const r = await withTenant(tenantId, (tx) =>
+    tx.usuario.updateMany({ where: { id, rol: 'TECNICO' }, data: { activo } }),
+  );
+  return r.count > 0;
 }

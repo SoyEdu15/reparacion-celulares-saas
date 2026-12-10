@@ -23,13 +23,16 @@ export default async function DashboardPage() {
       </div>
 
       <div className="form-grid" style={{ marginBottom: 20 }}>
-        <div className="card" style={{ marginBottom: 0 }}>
-          <h2>Ingresos este mes</h2>
-          <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{formatoCOP(metricas.ingresosMes)}</p>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', margin: '4px 0 0' }}>
-            {metricas.facturasMesCount} factura(s)
-          </p>
-        </div>
+        {/* La plata del local solo la ve el dueño, igual que en Ventas y Cuentas. */}
+        {session.user.rol === 'DUENO' ? (
+          <div className="card" style={{ marginBottom: 0 }}>
+            <h2>Ingresos este mes</h2>
+            <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>{formatoCOP(metricas.ingresosMes)}</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', margin: '4px 0 0' }}>
+              {metricas.facturasMesCount} factura(s)
+            </p>
+          </div>
+        ) : null}
         <div className="card" style={{ marginBottom: 0 }}>
           <h2>Tiempo promedio de reparación</h2>
           <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>

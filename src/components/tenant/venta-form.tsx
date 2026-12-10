@@ -196,12 +196,12 @@ function BuscadorProducto({
             </li>
           ))}
           {hayTexto && resultados.length === 0 ? (
-            <li className="buscador-vacio" aria-disabled>
+            <li className="buscador-vacio">
               No hay productos con “{texto.trim()}”.
             </li>
           ) : null}
           {resultados.length > MAX_RESULTADOS ? (
-            <li className="buscador-vacio" aria-disabled>
+            <li className="buscador-vacio">
               {resultados.length - MAX_RESULTADOS} más… sigue escribiendo para afinar.
             </li>
           ) : null}

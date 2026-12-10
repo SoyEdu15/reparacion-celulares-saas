@@ -58,6 +58,9 @@ export async function editarTecnicoAction(formData: FormData) {
     if (esEmailDuplicado(error)) {
       redirect('/tecnicos?error=Ese%20email%20ya%20está%20en%20uso%20en%20este%20taller');
     }
+    if (esNoEncontrado(error)) {
+      redirect('/tecnicos?error=Solo%20se%20puede%20editar%20a%20t%C3%A9cnicos');
+    }
     throw error;
   }
 
@@ -76,7 +79,13 @@ export async function toggleActivoTecnicoAction(formData: FormData) {
     redirect('/tecnicos?error=Datos%20inválidos');
   }
 
-  await toggleActivoUsuario(session.user.tenantId, parsed.data.id, parsed.data.activo);
+  const ok = await toggleActivoUsuario(session.user.tenantId, parsed.data.id, parsed.data.activo);
+  if (!ok) redirect('/tecnicos?error=Solo%20se%20puede%20activar%20o%20desactivar%20a%20t%C3%A9cnicos');
   revalidatePath('/tecnicos');
   redirect('/tecnicos?ok=1');
+}
+
+/** Prisma P2025: el registro a actualizar no existe (o no cumple el filtro, p. ej. no es técnico). */
+function esNoEncontrado(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: string }).code === 'P2025';
 }

@@ -1,4 +1,4 @@
-import type { EstadoReparacion } from '@prisma/client';
+import type { EstadoReparacion, Prisma } from '@prisma/client';
 import { crearAbonoInicial } from './pagos-reparacion';
 import { withTenant } from '@/lib/rls';
 import { encryptPin } from '@/lib/crypto/pin-encryption';
@@ -20,19 +20,54 @@ export function purgarPin(tenantId: string, reparacionId: string, usuarioId: str
   );
 }
 
-export function listarReparaciones(tenantId: string, estado?: EstadoReparacion) {
-  return withTenant(tenantId, (tx) =>
-    tx.reparacion.findMany({
-      where: estado ? { estado } : undefined,
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      include: {
-        cliente: { select: { id: true, nombre: true, telefono: true } },
-        equipo: { select: { id: true, marca: true, modelo: true } },
-        tecnicoAsignado: { select: { id: true, nombre: true } },
-      },
-    }),
+export const REPARACIONES_POR_PAGINA = 50;
+
+/**
+ * Lista de órdenes con buscador y paginación. `q` busca cada palabra en el
+ * número de orden, el nombre o teléfono del cliente, y la marca, modelo o
+ * IMEI del equipo (todas las palabras deben aparecer en alguno de esos campos).
+ */
+export async function listarReparaciones(
+  tenantId: string,
+  opciones: { estado?: EstadoReparacion; q?: string; pagina?: number } = {},
+) {
+  const palabras = (opciones.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  const condiciones: Prisma.ReparacionWhereInput[] = palabras.map((w) => {
+    const digitos = w.replace(/\D/g, '');
+    const o: Prisma.ReparacionWhereInput[] = [
+      { cliente: { nombre: { contains: w, mode: 'insensitive' } } },
+      { equipo: { marca: { contains: w, mode: 'insensitive' } } },
+      { equipo: { modelo: { contains: w, mode: 'insensitive' } } },
+      { equipo: { imei: { contains: w, mode: 'insensitive' } } },
+    ];
+    if (digitos.length >= 3) o.push({ cliente: { telefono: { contains: digitos } } });
+    const numero = /^#?\d{1,9}$/.test(w) ? Number(w.replace('#', '')) : null;
+    if (numero != null) o.push({ numeroOrden: numero });
+    return { OR: o };
+  });
+  const where: Prisma.ReparacionWhereInput = {
+    ...(opciones.estado ? { estado: opciones.estado } : {}),
+    ...(condiciones.length ? { AND: condiciones } : {}),
+  };
+  const pagina = Math.max(1, Math.floor(opciones.pagina ?? 1));
+
+  const [total, reparaciones] = await withTenant(tenantId, (tx) =>
+    Promise.all([
+      tx.reparacion.count({ where }),
+      tx.reparacion.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (pagina - 1) * REPARACIONES_POR_PAGINA,
+        take: REPARACIONES_POR_PAGINA,
+        include: {
+          cliente: { select: { id: true, nombre: true, telefono: true } },
+          equipo: { select: { id: true, marca: true, modelo: true } },
+          tecnicoAsignado: { select: { id: true, nombre: true } },
+        },
+      }),
+    ]),
   );
+  return { total, pagina, reparaciones, paginas: Math.max(1, Math.ceil(total / REPARACIONES_POR_PAGINA)) };
 }
 
 export async function obtenerReparacionDetalle(tenantId: string, id: string) {

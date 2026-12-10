@@ -1229,3 +1229,17 @@ table.data-table {
   font-size: 0.8125rem;
   padding: 0;
 }
+
+/* Buscador de listados (Reparaciones) */
+.buscador-listado { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.buscador-listado input[type='search'] {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-family: inherit;
+}
+.listado-conteo { color: var(--text-muted); font-size: 0.8125rem; margin: 0 0 8px; }
+.paginacion { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }

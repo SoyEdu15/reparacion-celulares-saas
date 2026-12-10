@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { AuthError } from 'next-auth';
+import { AuthError, CredentialsSignin } from 'next-auth';
 import { getCurrentTenant } from '@/lib/tenant-context';
 import { signIn } from '@/lib/auth/tenant-auth';
 import { presignLogoView } from '@/lib/storage/r2';
@@ -24,6 +24,9 @@ export default async function LoginPage({
         redirectTo: '/dashboard',
       });
     } catch (err) {
+      if (err instanceof CredentialsSignin && err.code === 'bloqueado') {
+        redirect('/login?error=bloqueado');
+      }
       if (err instanceof AuthError) {
         redirect('/login?error=credenciales');
       }
@@ -38,7 +41,11 @@ export default async function LoginPage({
         <span className="auth-greeting">👋 {saludo}</span>
         <h1>Bienvenido a {nombre}</h1>
         <p className="auth-subtitle">Ingresa con tu cuenta de dueño o técnico</p>
-        {error ? <p className="auth-error">Email o contraseña incorrectos.</p> : null}
+        {error === 'bloqueado' ? (
+          <p className="auth-error">Demasiados intentos fallidos con este email. Espera 5 minutos e inténtalo de nuevo.</p>
+        ) : error ? (
+          <p className="auth-error">Email o contraseña incorrectos.</p>
+        ) : null}
         <form action={login} className="auth-form">
           <label>
             Email
