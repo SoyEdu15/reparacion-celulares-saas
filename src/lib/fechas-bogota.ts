@@ -100,3 +100,19 @@ export function fechaMovimiento(dia: string | undefined | null): Date {
   if (!esDiaValido(dia) || dia === hoyBogota()) return new Date();
   return new Date(`${dia}T17:00:00.000Z`);
 }
+
+/**
+ * Fecha para mostrar en pantalla o en documentos, siempre en hora de Bogotá
+ * (sin timeZone, el servidor la pintaría en su propia zona y una entrega de
+ * las 8 p. m. saldría con la fecha del día siguiente). `null` → "—".
+ */
+export function formatoFecha(fecha: Date | string | null | undefined): string {
+  if (!fecha) return '—';
+  return new Date(fecha).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium' });
+}
+
+/** Igual que formatoFecha, con la hora. */
+export function formatoFechaHora(fecha: Date | string | null | undefined): string {
+  if (!fecha) return '—';
+  return new Date(fecha).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' });
+}

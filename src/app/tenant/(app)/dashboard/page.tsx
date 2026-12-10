@@ -1,13 +1,10 @@
 import { auth } from '@/lib/auth/tenant-auth';
 import { obtenerMetricas } from '@/server/services/metricas';
 import { ESTADO_LABELS, badgeClassParaEstado } from '@/lib/estados-reparacion';
+import { formatoFecha } from '@/lib/fechas-bogota';
 
 function formatoCOP(valor: number): string {
   return valor.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-}
-
-function formatoFecha(fecha: Date): string {
-  return new Date(fecha).toLocaleDateString('es-CO', { dateStyle: 'medium' });
 }
 
 export default async function DashboardPage() {

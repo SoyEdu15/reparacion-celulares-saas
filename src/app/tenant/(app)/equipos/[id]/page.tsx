@@ -2,12 +2,8 @@ import { notFound } from 'next/navigation';
 import { requireSession } from '@/lib/auth/guards';
 import { obtenerEquipo } from '@/server/services/equipos';
 import { ESTADO_LABELS, badgeClassParaEstado } from '@/lib/estados-reparacion';
+import { formatoFecha } from '@/lib/fechas-bogota';
 import { editarEquipoAction } from '../actions';
-
-function formatoFecha(fecha: Date | null): string {
-  if (!fecha) return '—';
-  return new Date(fecha).toLocaleDateString('es-CO', { dateStyle: 'medium' });
-}
 
 function garantiaInfo(fechaFinGarantia: Date | null): { texto: string; clase: string } {
   if (!fechaFinGarantia) return { texto: 'Sin garantía', clase: 'badge-inactivo' };
