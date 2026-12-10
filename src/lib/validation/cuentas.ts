@@ -138,3 +138,15 @@ export const pagoReparacionSchema = z.object({
 });
 
 export const metodoPagoSchema = metodoPago;
+
+export const cierreCajaSchema = z.object({
+  dia: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida')
+    .refine((d) => esDiaValido(d), 'Fecha inválida')
+    .refine((d) => d <= hoyBogota(), 'No se puede cerrar un día futuro'),
+  baseInicial: pesos.default(0),
+  salidasEfectivo: pesos.default(0),
+  efectivoContado: pesos,
+  nota: textoOpcional(300),
+});

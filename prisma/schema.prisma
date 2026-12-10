@@ -210,6 +210,7 @@ model Tenant {
   entradasInv      EntradaInventario[]
   ventas           Venta[]
   gastos           Gasto[]
+  cierresCaja      CierreCaja[]
   costosReparacion CostoReparacion[]
   pagosReparacion  PagoReparacion[]
 
@@ -302,6 +303,7 @@ model Usuario {
   entradasInventario         EntradaInventario[] @relation("EntradaRegistradaPor")
   ventasRegistradas          Venta[]             @relation("VentaRegistradaPor")
   gastosRegistrados          Gasto[]             @relation("GastoRegistradoPor")
+  cierresCaja                CierreCaja[]        @relation("CierreCajaPor")
   costosRegistrados          CostoReparacion[]   @relation("CostoRegistradoPor")
   pagosRegistrados           PagoReparacion[]    @relation("PagoRegistradoPor")
 
@@ -865,4 +867,31 @@ model PagoReparacion {
   @@index([tenantId, reparacionId])
   @@index([tenantId, fecha])
   @@map("pagos_reparacion")
+}
+
+// Cierre de caja del día: lo que el dueño contó en efectivo frente a lo que
+// debería haber según los movimientos. Uno por día (se puede rehacer).
+model CierreCaja {
+  id       String @id @default(uuid())
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  dia              String // "yyyy-mm-dd" en Bogotá
+  baseInicial      Int    @map("base_inicial") // efectivo con el que se abrió la caja
+  entradasEfectivo Int    @map("entradas_efectivo") // ventas + pagos de reparaciones en efectivo − devoluciones
+  salidasEfectivo  Int    @map("salidas_efectivo") // gastos/compras pagados con la caja
+  efectivoEsperado Int    @map("efectivo_esperado")
+  efectivoContado  Int    @map("efectivo_contado")
+  diferencia       Int // contado − esperado (negativo = falta plata)
+  otrosMedios      Int    @default(0) @map("otros_medios") // transferencias, tarjeta, etc. (referencia)
+  nota             String?
+
+  cerradoPorId String  @map("cerrado_por_id")
+  cerradoPor   Usuario @relation("CierreCajaPor", fields: [cerradoPorId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, dia])
+  @@map("cierres_caja")
 }
