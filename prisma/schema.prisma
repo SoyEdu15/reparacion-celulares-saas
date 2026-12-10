@@ -475,6 +475,8 @@ model Reparacion {
   @@index([tenantId, clienteId])
   @@index([tenantId, equipoId])
   @@index([tenantId, marcadoAbandonado])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, fechaFinGarantia])
   @@map("reparaciones")
 }
 
@@ -500,6 +502,7 @@ model HistorialEstado {
   mensajesLog MensajeLog[]
 
   @@index([tenantId, reparacionId])
+  @@index([tenantId, estadoNuevo, createdAt])
   @@map("historial_estados")
 }
 
@@ -583,6 +586,7 @@ model Factura {
 
   @@unique([tenantId, numeroFactura])
   @@index([tenantId, reparacionId])
+  @@index([tenantId, createdAt])
   @@map("facturas")
 }
 
@@ -721,6 +725,7 @@ model Producto {
 
   @@index([tenantId, categoria])
   @@index([tenantId, nombre])
+  @@index([tenantId, codigo])
   @@map("productos")
 }
 

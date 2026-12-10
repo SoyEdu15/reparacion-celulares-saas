@@ -5,11 +5,7 @@ import { presignLogoView } from '@/lib/storage/r2';
 import { PrintButton } from '@/components/tenant/print-button';
 import { FormatoSwitcher } from '@/components/tenant/formato-switcher';
 import { claseFormato, clasePlantilla, reglaPaginaImpresion, esFormatoValido } from '@/lib/facturas/formato';
-
-function formatoFecha(fecha: Date | null): string {
-  if (!fecha) return '—';
-  return new Date(fecha).toLocaleDateString('es-CO', { dateStyle: 'medium' });
-}
+import { formatoFecha } from '@/lib/fechas-bogota';
 
 function formatoCOP(valor: number): string {
   return valor.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });

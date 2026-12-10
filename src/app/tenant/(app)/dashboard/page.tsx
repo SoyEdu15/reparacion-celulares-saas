@@ -2,15 +2,12 @@ import { auth } from '@/lib/auth/tenant-auth';
 import { obtenerMetricas } from '@/server/services/metricas';
 import { resumenPorCobrar } from '@/server/services/por-cobrar';
 import { ESTADO_LABELS, badgeClassParaEstado } from '@/lib/estados-reparacion';
+import { formatoFecha } from '@/lib/fechas-bogota';
 
 const TARJETA_ENLACE = { marginBottom: 0, textDecoration: 'none', color: 'inherit' } as const;
 
 function formatoCOP(valor: number): string {
   return valor.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-}
-
-function formatoFecha(fecha: Date): string {
-  return new Date(fecha).toLocaleDateString('es-CO', { dateStyle: 'medium' });
 }
 
 export default async function DashboardPage() {

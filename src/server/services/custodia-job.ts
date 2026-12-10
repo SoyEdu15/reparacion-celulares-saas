@@ -18,17 +18,30 @@ export async function procesarCustodiaDiaria(): Promise<{ recordatoriosEnviados:
   let recordatoriosEnviados = 0;
   let marcadosAbandonados = 0;
 
+  // Una sola consulta: cada reparación trae su último recordatorio (si lo
+  // hay) y solo los campos del taller y del cliente que se usan aquí.
   const listos = await dbAdmin.reparacion.findMany({
     where: { estado: 'LISTO_PARA_ENTREGA', marcadoAbandonado: false },
-    include: { tenant: true, cliente: true },
+    select: {
+      id: true,
+      tenantId: true,
+      fechaRecibido: true,
+      tenant: {
+        select: { intervaloRecordatorioDias: true, diasLimiteAbandono: true, whatsappActivo: true, emailActivo: true },
+      },
+      cliente: { select: { telefono: true, email: true } },
+      mensajesLog: {
+        where: { historialEstadoId: null },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { createdAt: true },
+      },
+    },
   });
 
   for (const rep of listos) {
     const intervaloMs = rep.tenant.intervaloRecordatorioDias * 24 * 60 * 60 * 1000;
-    const ultimoRecordatorio = await dbAdmin.mensajeLog.findFirst({
-      where: { reparacionId: rep.id, historialEstadoId: null },
-      orderBy: { createdAt: 'desc' },
-    });
+    const ultimoRecordatorio = rep.mensajesLog[0];
     const tocaRecordar =
       !ultimoRecordatorio || ahora.getTime() - ultimoRecordatorio.createdAt.getTime() >= intervaloMs;
 

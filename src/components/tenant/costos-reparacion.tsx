@@ -1,7 +1,6 @@
-import { withTenant } from '@/lib/rls';
 import { formatoCOP, TIPO_COSTO_REPARACION_LABELS } from '@/lib/cuentas-labels';
 import { listarCostosReparacion } from '@/server/services/gastos';
-import { listarProductos } from '@/server/services/inventario';
+import { listarRepuestosDisponibles } from '@/server/services/inventario';
 import {
   agregarCostoReparacionAction,
   eliminarCostoReparacionAction,
@@ -15,17 +14,17 @@ export async function CostosReparacion({
   tenantId,
   reparacionId,
   presupuesto,
+  factura,
 }: {
   tenantId: string;
   reparacionId: string;
   presupuesto: number | null;
+  /** Última factura de la orden (la página ya la consulta), o null si no se ha entregado. */
+  factura: { total: number } | null;
 }) {
-  const [costos, repuestos, factura] = await Promise.all([
+  const [costos, repuestos] = await Promise.all([
     listarCostosReparacion(tenantId, reparacionId),
-    listarProductos(tenantId, { categoria: 'REPUESTO' }),
-    withTenant(tenantId, (tx) =>
-      tx.factura.findFirst({ where: { reparacionId }, orderBy: { createdAt: 'desc' }, select: { total: true } }),
-    ),
+    listarRepuestosDisponibles(tenantId),
   ]);
   // Ya entregada: lo cobrado es el total de la factura (incluye bodegaje).
   const cobroEsFinal = factura != null;
@@ -108,7 +107,7 @@ export async function CostosReparacion({
             <select name="productoId" defaultValue="">
               <option value="">— No, lo compré aparte —</option>
               {repuestos.map((p) => (
-                <option key={p.id} value={p.id} disabled={p.stock <= 0}>
+                <option key={p.id} value={p.id}>
                   {p.nombre} — {formatoCOP(p.costoPromedio)} ({p.stock} disp.)
                 </option>
               ))}

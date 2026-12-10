@@ -1,5 +1,4 @@
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 
 // MinIO en local, Cloudflare R2 en producción — misma interfaz S3, solo
@@ -50,20 +49,6 @@ export function buildFotoKey(tenantId: string, reparacionId: string, contentType
 }
 
 /**
- * URL firmada de subida (PUT), corta duración (sección 7: "URLs firmadas
- * con expiración corta"; bucket nunca público). El navegador sube el
- * binario directo a R2/MinIO — el archivo nunca pasa por el servidor de
- * Next.js.
- */
-export async function presignFotoUpload(key: string, contentType: string): Promise<string> {
-  if (!CONTENT_TYPES_PERMITIDOS.has(contentType)) {
-    throw new Error(`Tipo de archivo no permitido: ${contentType}`);
-  }
-  const command = new PutObjectCommand({ Bucket: BUCKET_FOTOS, Key: key, ContentType: contentType });
-  return getSignedUrl(client, command, { expiresIn: 300 });
-}
-
-/**
  * URL para ver una foto en la app. Pasa por /media/foto (ver
  * app/tenant/media/[tipo]/route.ts), que revisa la sesión y descarga del
  * almacenamiento: el bucket nunca queda expuesto y funciona desde cualquier
@@ -88,7 +73,42 @@ export async function uploadFoto(tenantId: string, reparacionId: string, file: F
   verificarImagen(buffer, file.type);
   const key = buildFotoKey(tenantId, reparacionId, file.type);
   await client.send(new PutObjectCommand({ Bucket: BUCKET_FOTOS, Key: key, Body: buffer, ContentType: file.type }));
+  await subirVariantesFoto(key, buffer);
   return key;
+}
+
+/**
+ * Versiones livianas de cada foto: una miniatura (~400 px) para las listas
+ * y una mediana (~1600 px) para verla en grande. Se guardan junto al
+ * original con un sufijo fijo (ver claveVarianteFoto). Si sharp no está o
+ * la conversión falla, la foto queda solo con el original y la ruta
+ * /media/foto lo sirve en su lugar: nunca se pierde la subida por esto.
+ */
+const VARIANTES_FOTO = { thumb: 400, med: 1600 } as const;
+export type VarianteFoto = keyof typeof VARIANTES_FOTO;
+
+export function claveVarianteFoto(key: string, variante: VarianteFoto): string {
+  return `${key}.${variante}.webp`;
+}
+
+async function subirVariantesFoto(key: string, original: Buffer): Promise<void> {
+  try {
+    const { default: sharp } = await import('sharp');
+    await Promise.all(
+      (Object.entries(VARIANTES_FOTO) as [VarianteFoto, number][]).map(async ([variante, lado]) => {
+        const webp = await sharp(original)
+          .rotate() // respeta la orientación EXIF de las fotos del celular
+          .resize(lado, lado, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: variante === 'thumb' ? 70 : 80 })
+          .toBuffer();
+        await client.send(
+          new PutObjectCommand({ Bucket: BUCKET_FOTOS, Key: claveVarianteFoto(key, variante), Body: webp, ContentType: 'image/webp' }),
+        );
+      }),
+    );
+  } catch (err) {
+    console.error('[fotos] no se pudieron generar las versiones livianas', key, err);
+  }
 }
 
 /**

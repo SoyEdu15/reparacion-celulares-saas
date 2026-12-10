@@ -5,6 +5,8 @@ export function listarUsuarios(tenantId: string) {
   return withTenant(tenantId, (tx) =>
     tx.usuario.findMany({
       orderBy: [{ activo: 'desc' }, { nombre: 'asc' }],
+      // Nunca el hash de la contraseña: esta lista llega a páginas y formularios.
+      select: { id: true, rol: true, nombre: true, email: true, activo: true, createdAt: true, updatedAt: true },
     }),
   );
 }
