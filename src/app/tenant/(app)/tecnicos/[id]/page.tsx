@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireDueno } from '@/lib/auth/guards';
 import { obtenerUsuario } from '@/server/services/usuarios';
+import { PASSWORD_AYUDA, PASSWORD_PATTERN_HTML } from '@/lib/validation/usuario';
 import { editarTecnicoAction } from '../actions';
 
 export default async function EditarTecnicoPage({
@@ -39,7 +40,16 @@ export default async function EditarTecnicoPage({
           </label>
           <label className="form-field">
             Nueva contraseña (opcional)
-            <input name="password" type="password" minLength={8} placeholder="Dejar en blanco para no cambiar" />
+            <input
+              name="password"
+              type="password"
+              minLength={8}
+              pattern={PASSWORD_PATTERN_HTML}
+              title={PASSWORD_AYUDA}
+              autoComplete="new-password"
+              placeholder="Dejar en blanco para no cambiar"
+            />
+            <small style={{ color: 'var(--text-muted)' }}>{PASSWORD_AYUDA}</small>
           </label>
           <button type="submit" className="btn btn-primary">
             Guardar

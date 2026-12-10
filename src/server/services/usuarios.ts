@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { withTenant } from '@/lib/rls';
 
@@ -85,4 +86,37 @@ export async function toggleActivoUsuario(tenantId: string, id: string, activo: 
     tx.usuario.updateMany({ where: { id, rol: 'TECNICO' }, data: { activo } }),
   );
   return r.count > 0;
+}
+
+/**
+ * Contraseña temporal legible para dictarla o copiarla: `abcd-efgh-2345`
+ * (14 caracteres, sin letras/números que se confunden como l/1, o/0). Cumple
+ * la política de contraseñas (letras y números).
+ */
+export function generarPasswordTemporal(): string {
+  const letras = 'abcdefghjkmnpqrstuvwxyz';
+  const numeros = '23456789';
+  const tomar = (fuente: string, n: number) =>
+    Array.from({ length: n }, () => fuente[randomInt(fuente.length)]).join('');
+  return `${tomar(letras, 4)}-${tomar(letras, 4)}-${tomar(numeros, 4)}`;
+}
+
+/**
+ * El dueño le restablece la contraseña a un técnico que la olvidó: se genera
+ * una temporal aleatoria y se devuelve para mostrarla una sola vez. Solo
+ * aplica a técnicos (el dueño cambia la suya desde su perfil). Devuelve null
+ * si el usuario no existe o no es técnico.
+ */
+export async function restablecerPasswordTecnico(
+  tenantId: string,
+  id: string,
+): Promise<{ nombre: string; password: string } | null> {
+  const password = generarPasswordTemporal();
+  const passwordHash = await hash(password);
+  return withTenant(tenantId, async (tx) => {
+    const usuario = await tx.usuario.findFirst({ where: { id, rol: 'TECNICO' }, select: { id: true, nombre: true } });
+    if (!usuario) return null;
+    await tx.usuario.update({ where: { id: usuario.id }, data: { passwordHash } });
+    return { nombre: usuario.nombre, password };
+  });
 }

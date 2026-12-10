@@ -1,6 +1,8 @@
 import { requireDueno } from '@/lib/auth/guards';
 import { listarUsuarios } from '@/server/services/usuarios';
+import { PASSWORD_AYUDA, PASSWORD_PATTERN_HTML } from '@/lib/validation/usuario';
 import { crearTecnicoAction, toggleActivoTecnicoAction } from './actions';
+import { RestablecerPassword } from './restablecer-password';
 
 export default async function TecnicosPage({
   searchParams,
@@ -32,7 +34,16 @@ export default async function TecnicosPage({
           </label>
           <label className="form-field">
             Contraseña temporal
-            <input name="password" type="password" required minLength={8} />
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              pattern={PASSWORD_PATTERN_HTML}
+              title={PASSWORD_AYUDA}
+              autoComplete="new-password"
+            />
+            <small style={{ color: 'var(--text-muted)' }}>{PASSWORD_AYUDA}</small>
           </label>
           <button type="submit" className="btn btn-primary">
             Crear técnico
@@ -68,7 +79,7 @@ export default async function TecnicosPage({
                   </td>
                   <td>
                     {u.rol === 'TECNICO' ? (
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                         <a className="btn btn-secondary" href={`/tecnicos/${u.id}`}>
                           Editar
                         </a>
@@ -79,6 +90,7 @@ export default async function TecnicosPage({
                             {u.activo ? 'Desactivar' : 'Activar'}
                           </button>
                         </form>
+                        <RestablecerPassword id={u.id} nombre={u.nombre} />
                       </div>
                     ) : null}
                   </td>

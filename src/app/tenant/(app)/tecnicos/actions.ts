@@ -4,8 +4,18 @@ import { Prisma } from '@prisma/client';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireDueno } from '@/lib/auth/guards';
-import { crearTecnicoSchema, editarTecnicoSchema, toggleActivoSchema } from '@/lib/validation/usuario';
-import { crearTecnico, editarUsuario, toggleActivoUsuario } from '@/server/services/usuarios';
+import {
+  crearTecnicoSchema,
+  editarTecnicoSchema,
+  restablecerPasswordSchema,
+  toggleActivoSchema,
+} from '@/lib/validation/usuario';
+import {
+  crearTecnico,
+  editarUsuario,
+  restablecerPasswordTecnico,
+  toggleActivoUsuario,
+} from '@/server/services/usuarios';
 
 function esEmailDuplicado(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
@@ -88,4 +98,27 @@ export async function toggleActivoTecnicoAction(formData: FormData) {
 /** Prisma P2025: el registro a actualizar no existe (o no cumple el filtro, p. ej. no es técnico). */
 function esNoEncontrado(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: string }).code === 'P2025';
+}
+
+export type EstadoRestablecer =
+  | { estado: 'inicial' }
+  | { estado: 'error'; error: string }
+  | { estado: 'ok'; nombre: string; password: string };
+
+/**
+ * Restablece la contraseña de un técnico y devuelve la temporal en el estado
+ * del formulario (useActionState): se muestra una sola vez en pantalla al
+ * dueño y nunca viaja en la URL ni queda guardada en claro.
+ */
+export async function restablecerPasswordAction(
+  _prev: EstadoRestablecer,
+  formData: FormData,
+): Promise<EstadoRestablecer> {
+  const session = await requireDueno();
+  const parsed = restablecerPasswordSchema.safeParse({ id: formData.get('id') });
+  if (!parsed.success) return { estado: 'error', error: 'Datos inválidos' };
+
+  const resultado = await restablecerPasswordTecnico(session.user.tenantId, parsed.data.id);
+  if (!resultado) return { estado: 'error', error: 'Solo se puede restablecer la contraseña de un técnico' };
+  return { estado: 'ok', nombre: resultado.nombre, password: resultado.password };
 }
