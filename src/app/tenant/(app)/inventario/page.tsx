@@ -1,7 +1,7 @@
 import { requireDueno } from '@/lib/auth/guards';
 import { hoyBogota } from '@/lib/fechas-bogota';
 import { CATEGORIA_PRODUCTO_LABELS, formatoCOP, margenPct } from '@/lib/cuentas-labels';
-import { listarProductos, resumenInventario } from '@/server/services/inventario';
+import { listarProductos, listarProductosParaSelect, resumenInventario } from '@/server/services/inventario';
 import { crearProductoAction, registrarEntradaAction } from './actions';
 
 export default async function InventarioPage({
@@ -17,7 +17,7 @@ export default async function InventarioPage({
   const [productos, resumen, todosActivos] = await Promise.all([
     listarProductos(session.user.tenantId, { q, categoria, incluirInactivos: sp.inactivos === '1' }),
     resumenInventario(session.user.tenantId),
-    listarProductos(session.user.tenantId),
+    listarProductosParaSelect(session.user.tenantId),
   ]);
 
   return (

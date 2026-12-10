@@ -9,6 +9,7 @@ import { PagosReparacion } from '@/components/tenant/pagos-reparacion';
 import { listarPagosDeReparacion } from '@/server/services/pagos-reparacion';
 import { withTenant } from '@/lib/rls';
 import { METODO_PAGO_LABELS } from '@/lib/cuentas-labels';
+import { formatoFechaHora } from '@/lib/fechas-bogota';
 import {
   tomarEquipoAction,
   asignarTecnicoAction,
@@ -22,11 +23,6 @@ import {
 
 const ESTADOS_TERMINALES = new Set(['ENTREGADO', 'NO_REPARABLE', 'CANCELADO']);
 const ESTADOS_CON_ALTERNA = new Set(['DIAGNOSTICO', 'ESPERANDO_APROBACION_CLIENTE', 'REPARANDO', 'TESTEO']);
-
-function formatoFecha(fecha: Date | null): string {
-  if (!fecha) return '—';
-  return new Date(fecha).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
-}
 
 function formatoCOP(valor: number | null): string {
   if (valor == null) return '—';
@@ -97,7 +93,7 @@ export default async function ReparacionDetallePage({
           <div>
             <strong>Recibido</strong>
             <p>
-              {formatoFecha(reparacion.fechaRecibido)}
+              {formatoFechaHora(reparacion.fechaRecibido)}
               <br />
               por {reparacion.recibidoPor.nombre}
             </p>
@@ -108,7 +104,7 @@ export default async function ReparacionDetallePage({
           </div>
           <div>
             <strong>Fecha límite de custodia</strong>
-            <p>{formatoFecha(reparacion.fechaLimiteCustodia)}</p>
+            <p>{formatoFechaHora(reparacion.fechaLimiteCustodia)}</p>
           </div>
           <div>
             <strong>Presupuesto estimado</strong>
@@ -141,7 +137,7 @@ export default async function ReparacionDetallePage({
             <strong>Diagnóstico técnico</strong>
             <p style={{ whiteSpace: 'pre-wrap' }}>{reparacion.diagnosticoTexto}</p>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
-              Por {reparacion.diagnosticadoPor?.nombre} — {formatoFecha(reparacion.diagnosticadoEn)}
+              Por {reparacion.diagnosticadoPor?.nombre} — {formatoFechaHora(reparacion.diagnosticadoEn)}
             </p>
           </>
         ) : null}
@@ -171,13 +167,18 @@ export default async function ReparacionDetallePage({
         ) : (
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             {reparacion.fotos.map((foto) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={foto.id}
-                src={foto.url}
-                alt={foto.esFotoIngreso ? 'Foto de ingreso' : 'Foto de cambio de estado'}
-                style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
-              />
+              <a key={foto.id} href={`${foto.url}&t=med`} target="_blank" rel="noopener">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`${foto.url}&t=thumb`}
+                  alt={foto.esFotoIngreso ? 'Foto de ingreso' : 'Foto de cambio de estado'}
+                  loading="lazy"
+                  decoding="async"
+                  width={140}
+                  height={140}
+                  style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }}
+                />
+              </a>
             ))}
           </div>
         )}
@@ -380,6 +381,7 @@ export default async function ReparacionDetallePage({
           tenantId={session.user.tenantId}
           reparacionId={reparacion.id}
           presupuesto={presupuesto}
+          factura={factura}
         />
       ) : null}
 
@@ -398,7 +400,7 @@ export default async function ReparacionDetallePage({
           <tbody>
             {reparacion.historialEstados.map((h) => (
               <tr key={h.id}>
-                <td>{formatoFecha(h.createdAt)}</td>
+                <td>{formatoFechaHora(h.createdAt)}</td>
                 <td>{h.estadoAnterior ? ESTADO_LABELS[h.estadoAnterior] ?? h.estadoAnterior : '—'}</td>
                 <td>{ESTADO_LABELS[h.estadoNuevo] ?? h.estadoNuevo}</td>
                 <td>{h.usuario.nombre}</td>

@@ -221,23 +221,52 @@ export async function ajustarStock(
   });
 }
 
-export async function resumenInventario(tenantId: string) {
-  const productos = await withTenant(tenantId, (tx) =>
+/** Repuestos que se pueden usar en una reparación: activos y con stock. */
+export function listarRepuestosDisponibles(tenantId: string) {
+  return withTenant(tenantId, (tx) =>
     tx.producto.findMany({
-      where: { activo: true },
-      select: { categoria: true, stock: true, costoPromedio: true, precioVenta: true, stockMinimo: true },
+      where: { categoria: 'REPUESTO', activo: true, stock: { gt: 0 } },
+      select: { id: true, nombre: true, costoPromedio: true, stock: true },
+      orderBy: { nombre: 'asc' },
     }),
   );
-  let valorCosto = 0;
-  let valorVenta = 0;
-  let unidades = 0;
-  let bajoStock = 0;
-  for (const p of productos) {
-    const s = Math.max(p.stock, 0);
-    valorCosto += s * p.costoPromedio;
-    valorVenta += s * p.precioVenta;
-    unidades += s;
-    if (p.stock <= p.stockMinimo) bajoStock += 1;
-  }
-  return { referencias: productos.length, unidades, valorCosto, valorVenta, bajoStock };
+}
+
+/** Opciones livianas para el <select> de entradas de mercancía (solo activos). */
+export function listarProductosParaSelect(tenantId: string) {
+  return withTenant(tenantId, (tx) =>
+    tx.producto.findMany({
+      where: { activo: true },
+      select: { id: true, nombre: true, categoria: true, stock: true },
+      orderBy: [{ categoria: 'asc' }, { nombre: 'asc' }],
+    }),
+  );
+}
+
+/**
+ * Totales del inventario activo calculados en la base de datos, sin traer
+ * cada producto a memoria. El stock negativo cuenta como cero.
+ */
+export async function resumenInventario(tenantId: string) {
+  const [fila] = await withTenant(tenantId, (tx) =>
+    tx.$queryRaw<
+      { referencias: number; unidades: number; valor_costo: number; valor_venta: number; bajo_stock: number }[]
+    >`
+      SELECT
+        COUNT(*)::int AS referencias,
+        COALESCE(SUM(GREATEST(stock, 0)), 0)::float8 AS unidades,
+        COALESCE(SUM(GREATEST(stock, 0)::bigint * costo_promedio), 0)::float8 AS valor_costo,
+        COALESCE(SUM(GREATEST(stock, 0)::bigint * precio_venta), 0)::float8 AS valor_venta,
+        (COUNT(*) FILTER (WHERE stock <= stock_minimo))::int AS bajo_stock
+      FROM productos
+      WHERE tenant_id = ${tenantId} AND activo = true
+    `,
+  );
+  return {
+    referencias: fila?.referencias ?? 0,
+    unidades: fila?.unidades ?? 0,
+    valorCosto: fila?.valor_costo ?? 0,
+    valorVenta: fila?.valor_venta ?? 0,
+    bajoStock: fila?.bajo_stock ?? 0,
+  };
 }
