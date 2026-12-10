@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@/lib/auth/tenant-auth';
 import { getCurrentTenant } from '@/lib/tenant-context';
-import { descargarFoto, descargarLogo } from '@/lib/storage/r2';
+import { claveVarianteFoto, descargarFoto, descargarLogo } from '@/lib/storage/r2';
 
 /**
  * Sirve fotos de equipos y logos a través de la propia app, en vez de mandar
@@ -9,7 +9,9 @@ import { descargarFoto, descargarLogo } from '@/lib/storage/r2';
  * cualquier dominio (también por un túnel hacia un servidor local, donde el
  * almacenamiento no es accesible desde afuera) y el permiso se revisa aquí:
  *  - logo: público, pero solo el logo vigente del taller de este dominio;
- *  - foto: solo con sesión iniciada en ese mismo taller.
+ *  - foto: solo con sesión iniciada en ese mismo taller. Con ?t=thumb o
+ *    ?t=med se sirve la versión liviana (WebP); las fotos viejas no la
+ *    tienen y caen al original.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ tipo: string }> }) {
   const { tipo } = await params;
@@ -28,7 +30,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tipo
     if (!session?.user || session.user.tenantId !== tenant.id || !key.startsWith(`${tenant.id}/`)) {
       return new NextResponse(null, { status: 403 });
     }
-    archivo = await descargarFoto(key);
+    const variante = req.nextUrl.searchParams.get('t');
+    if (variante === 'thumb' || variante === 'med') {
+      archivo = await descargarFoto(claveVarianteFoto(key, variante));
+    }
+    archivo ??= await descargarFoto(key);
   }
   if (!archivo) return new NextResponse(null, { status: 404 });
 
@@ -40,7 +46,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tipo
         : 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
-      'Cache-Control': tipo === 'logo' ? 'public, max-age=3600' : 'private, max-age=600',
+      // Cada foto tiene una clave única que nunca cambia: el navegador puede
+      // reutilizarla sin volver a pedirla. Solo en su caché privada.
+      'Cache-Control': tipo === 'logo' ? 'public, max-age=3600' : 'private, max-age=86400, immutable',
     },
   });
 }
