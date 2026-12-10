@@ -1,15 +1,28 @@
 import { requireSession } from '@/lib/auth/guards';
-import { listarClientes, buscarClientes } from '@/server/services/clientes';
+import { listarClientes } from '@/server/services/clientes';
 import { crearClienteAction } from './actions';
 
 export default async function ClientesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; pagina?: string; error?: string }>;
 }) {
   const session = await requireSession();
-  const { q, error } = await searchParams;
-  const clientes = q ? await buscarClientes(session.user.tenantId, q) : await listarClientes(session.user.tenantId);
+  const sp = await searchParams;
+  const q = (sp.q ?? '').slice(0, 100);
+  const error = sp.error;
+  const { clientes, total, pagina, paginas } = await listarClientes(session.user.tenantId, {
+    q,
+    pagina: Number(sp.pagina) || 1,
+  });
+  // Enlaces que conservan la búsqueda.
+  const url = (cambios: Record<string, string | number | undefined>) => {
+    const p = new URLSearchParams();
+    const todo = { q: q || undefined, ...cambios };
+    for (const [k, v] of Object.entries(todo)) if (v !== undefined && v !== '' && !(k === 'pagina' && String(v) === '1')) p.set(k, String(v));
+    const s = p.toString();
+    return s ? `/clientes?${s}` : '/clientes';
+  };
 
   return (
     <>
@@ -19,22 +32,10 @@ export default async function ClientesPage({
 
       {error ? <p className="form-error">{error}</p> : null}
 
-      <div className="card">
-        <h2>Buscar</h2>
-        <form className="form-grid" method="GET">
-          <label className="form-field">
-            Teléfono, cédula o nombre
-            <input name="q" defaultValue={q ?? ''} />
-          </label>
-          <button type="submit" className="btn btn-secondary">
-            Buscar
-          </button>
-        </form>
-      </div>
-
-      <div className="card">
-        <h2>Nuevo cliente</h2>
-        <form action={crearClienteAction} className="form-grid">
+      {/* Abierto de una vez si hubo un error al crear, o si todavía no hay clientes. */}
+      <details className="card" open={Boolean(error) || (total === 0 && !q)}>
+        <summary className="card-summary">+ Nuevo cliente</summary>
+        <form action={crearClienteAction} className="form-grid" style={{ marginTop: 16 }}>
           <label className="form-field">
             Nombre
             <input name="nombre" required maxLength={160} />
@@ -58,37 +59,78 @@ export default async function ClientesPage({
             Crear
           </button>
         </form>
-      </div>
+      </details>
 
       <div className="card">
-        <h2>{q ? `Resultados para "${q}"` : 'Clientes recientes'}</h2>
+        <form className="buscador-listado" action="/clientes">
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            aria-label="Buscar clientes"
+            placeholder="Buscar por nombre, teléfono o cédula"
+          />
+          <button type="submit" className="btn btn-primary">
+            Buscar
+          </button>
+          {q ? (
+            <a className="btn btn-secondary" href="/clientes">
+              Limpiar
+            </a>
+          ) : null}
+        </form>
+
         {clientes.length === 0 ? (
-          <p className="empty-state">Sin resultados.</p>
+          <p className="empty-state">{q ? `No hay clientes que coincidan con “${q}”.` : 'Todavía no hay clientes.'}</p>
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Teléfono</th>
-                <th>Cédula</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {clientes.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.nombre}</td>
-                  <td>{c.telefono}</td>
-                  <td>{c.cedula ?? '—'}</td>
-                  <td>
-                    <a className="btn btn-secondary" href={`/clientes/${c.id}`}>
-                      Ver
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <p className="listado-conteo">
+              {total} {total === 1 ? 'cliente' : 'clientes'}
+              {paginas > 1 ? ` · página ${pagina} de ${paginas}` : ''}
+            </p>
+            <div className="tabla-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Teléfono</th>
+                    <th>Cédula</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clientes.map((c) => (
+                    <tr key={c.id}>
+                      <td>{c.nombre}</td>
+                      <td>{c.telefono}</td>
+                      <td>{c.cedula ?? '—'}</td>
+                      <td>
+                        <a className="btn btn-secondary" href={`/clientes/${c.id}`}>
+                          Ver
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {paginas > 1 ? (
+              <nav className="paginacion" aria-label="Páginas">
+                {pagina > 1 ? (
+                  <a className="btn btn-secondary" href={url({ pagina: pagina - 1 })}>
+                    ← Anteriores
+                  </a>
+                ) : (
+                  <span />
+                )}
+                {pagina < paginas ? (
+                  <a className="btn btn-secondary" href={url({ pagina: pagina + 1 })}>
+                    Más antiguos →
+                  </a>
+                ) : null}
+              </nav>
+            ) : null}
+          </>
         )}
       </div>
     </>
