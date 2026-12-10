@@ -23,6 +23,7 @@ export async function AppNav() {
       ? [
           { href: '/inventario', label: 'Inventario' },
           { href: '/gastos', label: 'Gastos' },
+          { href: '/caja', label: 'Caja' },
           { href: '/cuentas', label: 'Cuentas' },
           { href: '/tecnicos', label: 'Técnicos' },
           { href: '/configuracion', label: 'Configuración' },
