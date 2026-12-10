@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import './zod-es';
 import { telefonoNullableSchema } from './telefono';
+import { esDiaValido, hoyBogota, sumarDias } from '@/lib/fechas-bogota';
 
 export const tipoPinValues = ['PIN', 'PATRON', 'CONTRASENA', 'OTRO'] as const;
 
@@ -24,12 +25,23 @@ export const ingresoEquipoSchema = z
     /** Opcional: si se asigna un técnico ya en el ingreso, la orden entra directo a diagnóstico en vez de a la cola. */
     tecnicoAsignadoId: z.string().uuid().nullable(),
 
-    fechaEstimadaEntrega: z.string().trim().nullable(),
+    fechaEstimadaEntrega: z
+      .string()
+      .trim()
+      .nullable()
+      .refine((v) => v === null || esDiaValido(v), { message: 'La fecha estimada de entrega no es válida' })
+      .refine((v) => v === null || v >= hoyBogota(), { message: 'La fecha estimada de entrega no puede ser anterior a hoy' })
+      .refine((v) => v === null || v <= sumarDias(hoyBogota(), 366), {
+        message: 'La fecha estimada de entrega está demasiado lejos (máximo un año)',
+      }),
     presupuestoEstimado: z.number().int().positive().nullable(),
     presupuestoEstimadoAceptado: z.boolean(),
     /** Abono opcional que el cliente deja en el ingreso; queda como el primer pago de la orden (ver PagoReparacion). */
     anticipo: z.number().int().min(0).nullable(),
     anticipoMetodoPago: z.enum(['EFECTIVO', 'TRANSFERENCIA', 'TARJETA', 'OTRO']).default('EFECTIVO'),
+
+    /** Reclamo de garantía: id de la orden entregada cuya garantía cubre este ingreso (sin cobro). */
+    esGarantiaDeId: z.string().uuid().nullable().default(null),
 
     consentimientoDatos: z.boolean().refine((v) => v === true, {
       message: 'Debes aceptar el tratamiento de datos personales (Habeas Data)',
