@@ -21,7 +21,25 @@ export function obtenerCliente(tenantId: string, id: string) {
   return withTenant(tenantId, (tx) =>
     tx.cliente.findUnique({
       where: { id },
-      include: { equipos: { orderBy: { createdAt: 'desc' } } },
+      include: {
+        equipos: { orderBy: { createdAt: 'desc' } },
+        // Órdenes del cliente con lo necesario para calcular su saldo
+        // (mismo criterio que services/por-cobrar.ts).
+        reparaciones: {
+          orderBy: { fechaRecibido: 'desc' },
+          select: {
+            id: true,
+            numeroOrden: true,
+            estado: true,
+            fechaRecibido: true,
+            presupuestoEstimado: true,
+            presupuestoFinal: true,
+            equipo: { select: { marca: true, modelo: true } },
+            pagos: { select: { tipo: true, monto: true } },
+            facturas: { orderBy: { createdAt: 'desc' }, take: 1, select: { total: true } },
+          },
+        },
+      },
     }),
   );
 }
