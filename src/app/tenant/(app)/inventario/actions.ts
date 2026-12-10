@@ -14,6 +14,7 @@ import {
   ajustarStock,
   crearProducto,
   editarProducto,
+  eliminarEntrada,
   ErrorInventario,
   registrarEntrada,
   toggleActivoProducto,
@@ -92,4 +93,24 @@ export async function toggleActivoProductoAction(formData: FormData) {
   await toggleActivoProducto(session.user.tenantId, id, activo);
   revalidatePath('/inventario');
   volverCon(`/inventario/${id}`, 'ok', activo ? 'Producto activado' : 'Producto desactivado');
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function eliminarEntradaAction(formData: FormData) {
+  const session = await requireDueno();
+  const productoId = String(formData.get('productoId') ?? '');
+  const entradaId = String(formData.get('entradaId') ?? '');
+  const volver = UUID.test(productoId) ? `/inventario/${productoId}` : '/inventario';
+  if (!UUID.test(entradaId)) volverCon(volver, 'error', 'Entrada inválida');
+
+  let cantidad: number;
+  try {
+    ({ cantidad } = await eliminarEntrada(session.user.tenantId, entradaId));
+  } catch (error) {
+    if (error instanceof ErrorInventario) volverCon(volver, 'error', error.message);
+    throw error;
+  }
+  revalidatePath('/inventario');
+  volverCon(volver, 'ok', `Entrada de ${cantidad} unidad(es) borrada; stock y costo recalculados`);
 }

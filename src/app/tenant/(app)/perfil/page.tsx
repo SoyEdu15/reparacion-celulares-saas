@@ -1,4 +1,5 @@
 import { requireSession } from '@/lib/auth/guards';
+import { PASSWORD_AYUDA, PASSWORD_PATTERN_HTML } from '@/lib/validation/usuario';
 import { cambiarPasswordAction } from './actions';
 
 export default async function PerfilPage({
@@ -36,7 +37,16 @@ export default async function PerfilPage({
           </label>
           <label className="form-field">
             Contraseña nueva
-            <input name="passwordNueva" type="password" required minLength={8} autoComplete="new-password" />
+            <input
+              name="passwordNueva"
+              type="password"
+              required
+              minLength={8}
+              pattern={PASSWORD_PATTERN_HTML}
+              title={PASSWORD_AYUDA}
+              autoComplete="new-password"
+            />
+            <small style={{ color: 'var(--text-muted)' }}>{PASSWORD_AYUDA}</small>
           </label>
           <label className="form-field">
             Confirmar contraseña nueva

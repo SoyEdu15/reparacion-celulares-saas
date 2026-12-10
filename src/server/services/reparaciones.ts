@@ -1,5 +1,6 @@
 import type { EstadoReparacion, Prisma } from '@prisma/client';
 import { crearAbonoInicial } from './pagos-reparacion';
+import { validarOrdenGarantia } from './garantias';
 import { withTenant } from '@/lib/rls';
 import { encryptPin } from '@/lib/crypto/pin-encryption';
 import { uploadFoto, presignFotoView } from '@/lib/storage/r2';
@@ -139,7 +140,14 @@ export async function crearReparacion(tenantId: string, recibidoPorId: string, d
       clienteId = cliente.id;
     }
 
-    let equipoId = data.equipoId;
+    // Reclamo de garantía: la orden original debe estar entregada, con
+    // garantía vigente y ser del mismo equipo. Si no se eligió equipo pero el
+    // IMEI coincide con uno de este mismo cliente, se reusa ese equipo.
+    const garantia = data.esGarantiaDeId
+      ? await validarOrdenGarantia(tx, data.esGarantiaDeId, { equipoId: data.equipoId, imei: data.equipoImei })
+      : null;
+
+    let equipoId = data.equipoId ?? (garantia && garantia.equipo.clienteId === clienteId ? garantia.equipoId : null);
     if (equipoId) {
       const equipoExistente = await tx.equipo.findUnique({ where: { id: equipoId } });
       if (!equipoExistente || equipoExistente.clienteId !== clienteId) {
@@ -177,15 +185,18 @@ export async function crearReparacion(tenantId: string, recibidoPorId: string, d
         equipoId,
         numeroOrden: tenant.ultimoNumeroOrden,
         estado: estadoInicial,
-        danosReportados: data.danosReportados,
+        danosReportados: garantia ? `[GARANTÍA orden #${garantia.numeroOrden}] ${data.danosReportados}` : data.danosReportados,
         estadoFisico: data.estadoFisico,
         recibidoPorId,
         tecnicoAsignadoId: tecnicoAsignado?.id ?? null,
         tecnicoAsignadoEn: tecnicoAsignado ? new Date() : null,
-        presupuestoEstimado: data.presupuestoEstimado,
-        presupuestoEstimadoAceptado: data.presupuestoEstimado != null && data.presupuestoEstimadoAceptado,
-        anticipo: data.anticipo ?? 0,
-        fechaEstimadaEntrega: data.fechaEstimadaEntrega ? new Date(data.fechaEstimadaEntrega) : null,
+        // En garantía no se cobra: presupuesto 0 ya aceptado (el diagnóstico pasa directo a reparar) y sin abono.
+        presupuestoEstimado: garantia ? 0 : data.presupuestoEstimado,
+        presupuestoEstimadoAceptado: garantia ? true : data.presupuestoEstimado != null && data.presupuestoEstimadoAceptado,
+        anticipo: garantia ? 0 : (data.anticipo ?? 0),
+        esReclamoGarantiaDeId: garantia?.id ?? null,
+        // Mediodía en Bogotá: guardado a medianoche UTC se mostraría como el día anterior.
+        fechaEstimadaEntrega: data.fechaEstimadaEntrega ? new Date(`${data.fechaEstimadaEntrega}T17:00:00.000Z`) : null,
         diasCustodiaGratisAplicado: tenant.diasCustodiaGratis,
         fechaLimiteCustodia,
         consentimientoDatosAceptadoEn: new Date(),
@@ -196,7 +207,7 @@ export async function crearReparacion(tenantId: string, recibidoPorId: string, d
       tenantId,
       reparacionId: nuevaReparacion.id,
       usuarioId: recibidoPorId,
-      monto: data.anticipo ?? 0,
+      monto: garantia ? 0 : (data.anticipo ?? 0),
       metodoPago: data.anticipoMetodoPago,
     });
 
@@ -207,7 +218,9 @@ export async function crearReparacion(tenantId: string, recibidoPorId: string, d
         estadoAnterior: null,
         estadoNuevo: estadoInicial,
         usuarioId: recibidoPorId,
-        notaCorta: tecnicoAsignado ? `Equipo recibido y asignado a ${tecnicoAsignado.nombre}` : 'Equipo recibido',
+        notaCorta:
+          (tecnicoAsignado ? `Equipo recibido y asignado a ${tecnicoAsignado.nombre}` : 'Equipo recibido') +
+          (garantia ? ` — reclamo de garantía de la orden #${garantia.numeroOrden}` : ''),
       },
     });
 

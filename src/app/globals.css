@@ -1311,3 +1311,54 @@ button.enviando { opacity: 0.6; cursor: progress; }
   table.data-table.tabla-tarjetas tfoot .fila-total td { border-top: none; }
   .buscador-listado select { flex: 1 1 100%; }
 }
+
+/* Ingreso de equipo: equipo nuevo/existente, aviso de garantía y fotos */
+.ingreso-ayuda { color: var(--text-muted); font-size: 0.8125rem; margin-top: -8px; }
+.ingreso-check { display: flex; gap: 8px; align-items: center; font-size: 0.875rem; }
+.ingreso-equipo-nuevo { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+.ingreso-equipo-nuevo[hidden] { display: none; }
+.ingreso-equipo-elegido { font-size: 0.875rem; margin: 0 0 16px; }
+.aviso-garantia {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: 0.875rem;
+  color: #93370d;
+}
+.aviso-garantia-item + .aviso-garantia-item { border-top: 1px solid var(--warning-border); margin-top: 8px; padding-top: 8px; }
+.aviso-garantia p { margin: 0 0 6px; }
+.aviso-garantia label { display: flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
+.ingreso-fotos-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ingreso-fotos-botones .btn { cursor: pointer; }
+.ingreso-fotos-botones span { font-size: 0.8125rem; margin: 0; }
+.ingreso-fotos { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.ingreso-fotos li { display: flex; flex-direction: column; gap: 4px; }
+.ingreso-fotos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+
+/* Técnicos: contraseña temporal (se muestra una sola vez) */
+.restablecer-password { display: flex; flex-direction: column; gap: 6px; }
+.restablecer-password .form-error { margin: 0; }
+.password-temporal {
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  max-width: 320px;
+}
+.password-temporal p { margin: 0 0 6px; }
+.password-temporal code {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: #fff;
+  border: 1px solid #abefc6;
+  border-radius: 6px;
+  padding: 6px 8px;
+  user-select: all;
+}
+.password-temporal-acciones { display: flex; gap: 6px; margin: 8px 0 4px; }
+.password-temporal small { color: var(--text-muted); }
