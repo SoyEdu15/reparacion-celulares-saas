@@ -34,10 +34,10 @@ export const ingresoEquipoSchema = z
       .refine((v) => v === null || v <= sumarDias(hoyBogota(), 366), {
         message: 'La fecha estimada de entrega está demasiado lejos (máximo un año)',
       }),
-    presupuestoEstimado: z.number().int().positive().nullable(),
+    presupuestoEstimado: z.number({ message: 'Presupuesto inválido' }).int('Presupuesto inválido').positive('El presupuesto debe ser mayor a cero').nullable(),
     presupuestoEstimadoAceptado: z.boolean(),
     /** Abono opcional que el cliente deja en el ingreso; queda como el primer pago de la orden (ver PagoReparacion). */
-    anticipo: z.number().int().min(0).nullable(),
+    anticipo: z.number({ message: 'Abono inválido' }).int('Abono inválido').min(0, 'El abono no puede ser negativo').nullable(),
     anticipoMetodoPago: z.enum(['EFECTIVO', 'TRANSFERENCIA', 'TARJETA', 'OTRO']).default('EFECTIVO'),
 
     /** Reclamo de garantía: id de la orden entregada cuya garantía cubre este ingreso (sin cobro). */

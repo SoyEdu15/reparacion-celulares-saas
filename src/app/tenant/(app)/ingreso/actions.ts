@@ -22,8 +22,12 @@ function bool(fd: FormData, name: string): boolean {
 function num(fd: FormData, name: string): number | null {
   const v = str(fd, name);
   if (v === null) return null;
+  // Un signo menos se conserva (para que la validación lo rechace) en vez de
+  // borrarse y volver positivo el monto; los puntos de miles se quitan.
+  const negativo = v.trim().startsWith('-');
   const n = Number(v.replace(/[^\d]/g, ''));
-  return Number.isFinite(n) ? Math.round(n) : null;
+  if (!Number.isFinite(n) || v.replace(/[^\d]/g, '') === '') return Number.NaN;
+  return negativo ? -n : n;
 }
 
 /**
